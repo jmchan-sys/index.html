@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Redline markup tool</title>
+<style>
+  :root{
+    --paper:#0a0e17; --panel:#0f1420; --line:#2a3244;
+    --ink:#ff9640; --ink-soft:#d97d33;
+    --blue:#ff9640; --blue-bg:#3a2712;
+    --red:#ff5c3d; --red-bg:#3a1c14;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--paper); color:var(--ink);}
+  header{padding:16px 24px 12px; border-bottom:1px solid var(--line); background:var(--panel);}
+  header h1{font-size:17px; font-weight:600; margin:0 0 4px;}
+  header p{font-size:13px; color:var(--ink-soft); margin:0;}
+  .toolbar{display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 24px; background:var(--panel); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5;}
+  .toolbar button, .toolbar label.file-btn{
+    font-size:13px; font-weight:500; padding:7px 12px; border-radius:6px;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; white-space:nowrap;
+  }
+  .toolbar button:hover:not(:disabled), .toolbar label.file-btn:hover{border-color:#b9b9b2;}
+  .toolbar button:disabled{opacity:.4; cursor:not-allowed;}
+  .toolbar button.primary{background:var(--blue); border-color:var(--blue); color:#0a0e17;}
+  .toolbar button.active{background:var(--blue-bg); border-color:var(--blue); color:var(--blue);}
+  .toolbar input[type=file]{display:none;}
+  .pagectl{display:none; align-items:center; gap:6px; font-size:13px; color:var(--ink-soft);}
+  .pagectl button{padding:4px 9px;}
+  .pagectl select{font-size:13px; padding:5px 6px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--ink);}
+  .zoomctl{display:flex; align-items:center; gap:6px; font-size:13px; color:var(--ink-soft);}
+  .zoomctl button{padding:5px 10px;}
+  .zoomctl span{min-width:42px; text-align:center; font-weight:500; color:var(--ink);}
+  .spacer{flex:1;}
+  .status{font-size:12px; color:var(--ink-soft); padding:0 24px 8px; min-height:16px;}
+  .hint{font-size:12px; color:var(--ink-soft); padding:0 24px 12px;}
+  main{padding:24px;}
+  .stage{position:relative; max-width:1200px; margin:0 auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden;}
+  .empty{padding:70px 24px; text-align:center; color:var(--ink-soft); font-size:14px; border:2px dashed var(--line); border-radius:8px; margin:2px; transition:background .15s, border-color .15s;}
+  .empty.dragover{background:var(--blue-bg); border-color:var(--blue); color:var(--blue);}
+  .stage.dragover{box-shadow:inset 0 0 0 2px var(--blue);}
+  .scroll-area{display:none; width:100%; max-height:78vh; overflow:auto; background:#060811;}
+  .scroll-area.active{display:block;}
+  #pagesContainer{width:100%; margin:0 auto;}
+  .page-wrap{display:none; position:relative; line-height:0;}
+  .page-wrap.visible{display:block;}
+  #pagesContainer.continuous-mode .page-wrap{display:block; margin-bottom:18px; border-bottom:3px solid var(--line); padding-bottom:18px;}
+  .page-tag{display:none; position:absolute; top:8px; left:8px; background:rgba(255,255,255,0.9); font-size:11px; padding:3px 8px; border-radius:5px; color:var(--ink-soft); z-index:3; pointer-events:none; border:1px solid var(--line);}
+  #pagesContainer.continuous-mode .page-tag{display:block;}
+  .page-canvas{width:100%; height:auto; display:block; background:#fff;}
+  .page-overlay{position:absolute; top:0; left:0; width:100%; height:100%; cursor:crosshair;}
+  .clone{cursor:grab; touch-action:none;}
+  .clone:active{cursor:grabbing;}
+  .clone.locked{cursor:default;}
+  .clone rect.hit{fill:transparent; stroke:none;}
+  .clone.selected rect.hit{stroke:var(--blue); stroke-width:1.5; stroke-dasharray:4 3;}
+  .handle-line{stroke:#9a9a93; stroke-width:1;}
+  .handle{fill:#fff; stroke:var(--red); stroke-width:1.2; cursor:alias; touch-action:none;}
+  .resize-handle{fill:#fff; stroke:var(--red); stroke-width:1.2; cursor:nwse-resize; touch-action:none;}
+  .placing-rect{fill:rgba(47,111,237,0.12); stroke:var(--blue); stroke-width:1.5; stroke-dasharray:5 4;}
+  .del-btn circle{fill:#fff; stroke:#b5453f; stroke-width:1.2; cursor:pointer;}
+  .del-btn text{fill:#b5453f; font:13px sans-serif; cursor:pointer;}
+  .lock-btn circle{fill:#fff; stroke:#9a9a93; stroke-width:1.2; cursor:pointer;}
+  .lock-btn path, .lock-btn rect{stroke:#6b6b64; stroke-width:1.4; fill:none; cursor:pointer;}
+  .clone.locked .lock-btn circle{stroke:var(--blue);}
+  .clone.locked .lock-btn path, .clone.locked .lock-btn rect{stroke:var(--blue); fill:var(--blue-bg);}
+  .edit-btn circle{fill:#fff; stroke:var(--blue); stroke-width:1.2; cursor:pointer;}
+  .edit-btn path{stroke:var(--blue); stroke-width:1.3; fill:none; cursor:pointer; stroke-linecap:round; stroke-linejoin:round;}
+
+  .modal-backdrop{display:none; position:fixed; inset:0; background:rgba(20,20,18,0.55); z-index:50; align-items:center; justify-content:center; padding:20px;}
+  .modal-backdrop.active{display:flex;}
+  .modal{background:var(--panel); border-radius:10px; padding:18px; max-width:640px; width:100%; max-height:90vh; overflow:auto;}
+  .modal h2{font-size:15px; font-weight:600; margin:0 0 4px;}
+  .modal .sub{font-size:12px; color:var(--ink-soft); margin:0 0 14px;}
+  .modal-canvas-wrap{background:repeating-conic-gradient(#e9e9e3 0% 25%, #fff 0% 50%) 0 0/16px 16px; border:1px solid var(--line); border-radius:6px; overflow:auto; max-height:55vh; display:flex; align-items:center; justify-content:center; padding:10px; margin-bottom:14px;}
+  #editCanvas{touch-action:none; cursor:crosshair;}
+  .modal-controls{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:14px;}
+  .modal-controls .group{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--ink-soft);}
+  .toolbtn{font-size:12px; padding:6px 10px; border-radius:6px; border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer;}
+  .toolbtn.active{background:var(--blue); border-color:var(--blue); color:#0a0e17;}
+  .modal-actions{display:flex; justify-content:flex-end; gap:8px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Redline markup tool</h1>
+  <p>..</p>
+</header>
+
+<div class="toolbar">
+  <label class="file-btn">Upload PDF or image
+    <input type="file" id="fileInput" accept="image/*,application/pdf">
+  </label>
+  <span class="pagectl" id="pageCtl">
+    <button id="prevPage">‹</button>
+    <select id="pageSelect"></select>
+    <button id="nextPage">›</button>
+    <button id="continuousToggle">Continuous scroll</button>
+  </span>
+  <span class="zoomctl">
+    <button id="zoomOut">−</button>
+    <span id="zoomLabel">100%</span>
+    <button id="zoomIn">+</button>
+    <button id="zoomReset">Reset</button>
+  </span>
+  <button id="clearClonesBtn" disabled>Clear copies</button>
+  <div class="spacer"></div>
+  <button id="exportBtn" class="primary" disabled>Download redlined PDF</button>
+</div>
+<div class="status" id="statusMsg"></div>
+<div class="hint">..</div>
+
+<main>
+  <div class="stage" id="stage">
+    <div class="empty" id="emptyState">No drawing loaded yet.<br>Drag a PDF or image here, or use "Upload PDF or image" above.</div>
+    <div class="scroll-area" id="scrollArea">
+      <div id="pagesContainer"></div>
+    </div>
+  </div>
+</main>
+
+<div class="modal-backdrop" id="editBackdrop">
+  <div class="modal">
+    <h2>Clean up this copy</h2>
+    <p class="sub">Erase the parts you don't want, or thicken the lines. Switch to Restore to bring erased pixels back, use Fill to click-fill an enclosed area white, or flip the copy horizontally/vertically.</p>
+    <div class="modal-canvas-wrap">
+      <canvas id="editCanvas"></canvas>
+    </div>
+    <div class="modal-controls">
+      <div class="group">
+        <button class="toolbtn active" id="toolErase">Erase</button>
+        <button class="toolbtn" id="toolRestore">Restore</button>
+        <button class="toolbtn" id="toolFill">Fill</button>
+      </div>
+      <div class="group">
+        Brush
+        <input type="range" id="brushSize" min="2" max="70" value="14">
+      </div>
+      <div class="group">
+        Line thickness
+        <input type="range" id="thicknessAmount" min="1" max="12" value="3">
+        <button class="toolbtn" id="thickenBtn">Thicken lines</button>
+      </div>
+      <div class="group">
+        <button class="toolbtn" id="flipHBtn">Flip ↔</button>
+        <button class="toolbtn" id="flipVBtn">Flip ↕</button>
+      </div>
+      <div class="group">
+        <button class="toolbtn" id="undoBtn">Undo</button>
+        <button class="toolbtn" id="resetEditBtn">Reset to original</button>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button id="cancelEditBtn">Cancel</button>
+      <button id="doneEditBtn" class="primary">Done</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const svgNS = 'http://www.w3.org/2000/svg';
+const MAX_DIM = 1800;                 // plain image uploads
+const PDF_TARGET_LONG_EDGE = 3400;    // PDFs always render toward this resolution, crisp like Adobe
+const PLAN_KEYWORDS = /ANTENNA\s+CONFIGURATION|EQUIPMENT\s+CONFIGURATION|ANTENNA\s+PLAN|EQUIPMENT\s+LAYOUT|ANTENNA\s+MOUNT/i;
+const RED_RGB = [200, 52, 44];
+const BG_THRESHOLD = 248;
+const FADE_LOW = 205;
+const SUPERSAMPLE = 1;
+
+const fileInput = document.getElementById('fileInput');
+const scrollArea = document.getElementById('scrollArea');
+const pagesContainer = document.getElementById('pagesContainer');
+const emptyState = document.getElementById('emptyState');
+const stage = document.getElementById('stage');
+const clearClonesBtn = document.getElementById('clearClonesBtn');
+const exportBtn = document.getElementById('exportBtn');
+const pageCtl = document.getElementById('pageCtl');
+const pageSelect = document.getElementById('pageSelect');
+const continuousToggle = document.getElementById('continuousToggle');
+const statusMsg = document.getElementById('statusMsg');
+const zoomLabel = document.getElementById('zoomLabel');
+
+let currentFile = null;
+let isPdf = false;
+let pdfDoc = null, currentPage = 1, numPages = 1;
+let continuousMode = false;
+let zoom = 100;
+let baseStatus = '';
+const pagesData = {};   // n -> {wrapper, canvas, svg, rendered}
+const clones = {};      // global registry, id -> {g, image, hit, handle, resizeHandle, locked, s, nativeW, nativeH, svgEl}
+let cloneCount = 0;
+
+function setStatus(msg){ baseStatus = msg || ''; statusMsg.textContent = baseStatus; }
+function flashStatus(msg){
+  statusMsg.textContent = msg;
+  setTimeout(() => { statusMsg.textContent = baseStatus; }, 2200);
+}
+
+function enableControls(){
+  emptyState.style.display = 'none';
+  scrollArea.classList.add('active');
+  clearClonesBtn.disabled = false;
+  exportBtn.disabled = false;
+  exportBtn.textContent = isPdf ? 'Download redlined PDF' : 'Download marked-up image';
+}
+
+// ---------- page scaffolding ----------
+
+function resetDocument(){
+  pagesContainer.innerHTML = '';
+  for (const k in pagesData) delete pagesData[k];
+  for (const k in clones) delete clones[k];
+  selectedCloneId = null;
+  clipboard = null;
+  currentPage = 1;
+  continuousMode = false;
+  pagesContainer.classList.remove('continuous-mode');
+  continuousToggle.classList.remove('active');
+}
+
+function createPageWrapper(n){
+  const wrapper = document.createElement('div');
+  wrapper.className = 'page-wrap';
+  wrapper.dataset.page = n;
+
+  const tag = document.createElement('div');
+  tag.className = 'page-tag';
+  tag.textContent = 'Page ' + n;
+  wrapper.appendChild(tag);
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'page-canvas';
+  wrapper.appendChild(canvas);
+
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('class', 'page-overlay');
+  svg.dataset.page = n;
+  wrapper.appendChild(svg);
+
+  pagesContainer.appendChild(wrapper);
+  pagesData[n] = {wrapper, canvas, svg, rendered: false};
+}
+
+function showOnlyPage(n){
+  for (const k in pagesData){
+    pagesData[k].wrapper.classList.toggle('visible', Number(k) === n);
+  }
+}
+
+// ---------- drag and drop upload ----------
+
+['dragenter','dragover'].forEach(evt => {
+  stage.addEventListener(evt, e => {
+    e.preventDefault(); e.stopPropagation();
+    stage.classList.add('dragover');
+    emptyState.classList.add('dragover');
+  });
+});
+['dragleave','drop'].forEach(evt => {
+  stage.addEventListener(evt, e => {
+    e.preventDefault(); e.stopPropagation();
+    stage.classList.remove('dragover');
+    emptyState.classList.remove('dragover');
+  });
+});
+stage.addEventListener('drop', e => {
+  const file = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (file) handleFile(file);
+});
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+
+function handleFile(file){
+  currentFile = file;
+  if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)){
+    loadPdf(file);
+  } else {
+    loadImage(file);
+  }
+}
+fileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) handleFile(file);
+});
+
+// ---------- loading ----------
+
+function loadImage(file){
+  isPdf = false;
+  numPages = 1;
+  const img = new Image();
+  img.onload = () => {
+    resetDocument();
+    createPageWrapper(1);
+    let scale = 1;
+    if (img.naturalWidth > MAX_DIM || img.naturalHeight > MAX_DIM){
+      scale = MAX_DIM / Math.max(img.naturalWidth, img.naturalHeight);
+    }
+    const w = Math.round(img.naturalWidth*scale), h = Math.round(img.naturalHeight*scale);
+    const p = pagesData[1];
+    p.canvas.width = w; p.canvas.height = h;
+    p.canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+    p.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    p.svg.setAttribute('width', w); p.svg.setAttribute('height', h);
+    p.rendered = true;
+    showOnlyPage(1);
+    pageCtl.style.display = 'none';
+    zoom = 100; applyZoom();
+    enableControls();
+    setStatus('');
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+function loadPdf(file){
+  isPdf = true;
+  setStatus('Reading PDF and looking for the plan sheet…');
+  file.arrayBuffer().then(buf => {
+    return pdfjsLib.getDocument({data: new Uint8Array(buf)}).promise;
+  }).then(pdf => {
+    resetDocument();
+    pdfDoc = pdf;
+    numPages = pdf.numPages;
+    for (let n = 1; n <= numPages; n++) createPageWrapper(n);
+    populatePageSelect(numPages);
+    pageCtl.style.display = numPages > 1 ? 'inline-flex' : 'none';
+    continuousToggle.style.display = numPages > 1 ? '' : 'none';
+    return findPlanPage(pdf);
+  }).then(pageNum => {
+    currentPage = pageNum || 1;
+    if (pageNum){
+      setStatus(`Auto-selected page ${pageNum} — looks like the equipment / antenna plan. Use ‹ ›, the dropdown, or Continuous scroll to browse.`);
+    } else {
+      setStatus(`Couldn't identify the plan sheet automatically — showing page 1. Use ‹ ›, the dropdown, or Continuous scroll to browse.`);
+    }
+    ensurePageRendered(currentPage).then(() => {
+      showOnlyPage(currentPage);
+      pageSelect.value = currentPage;
+      zoom = 100; applyZoom();
+      enableControls();
+    });
+  }).catch(err => {
+    alert('Could not read that PDF: ' + err.message);
+    setStatus('');
+  });
+}
+
+function populatePageSelect(n){
+  pageSelect.innerHTML = '';
+  for (let i = 1; i <= n; i++){
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = 'Page ' + i + ' / ' + n;
+    pageSelect.appendChild(opt);
+  }
+}
+
+async function findPlanPage(pdf){
+  const limit = Math.min(pdf.numPages, 60);
+  for (let n = 1; n <= limit; n++){
+    const page = await pdf.getPage(n);
+    const content = await page.getTextContent();
+    const text = content.items.map(i => i.str).join(' ');
+    if (PLAN_KEYWORDS.test(text)) return n;
+  }
+  return null;
+}
+
+// Renders a page's canvas+overlay at a fixed high-resolution target the first time it's needed.
+function ensurePageRendered(n){
+  const p = pagesData[n];
+  if (p.rendered) return Promise.resolve();
+  return pdfDoc.getPage(n).then(page => {
+    const vp1 = page.getViewport({scale: 1});
+    const scale = PDF_TARGET_LONG_EDGE / Math.max(vp1.width, vp1.height);
+    const viewport = page.getViewport({scale});
+    const w = Math.round(viewport.width), h = Math.round(viewport.height);
+    p.canvas.width = w; p.canvas.height = h;
+    p.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    p.svg.setAttribute('width', w); p.svg.setAttribute('height', h);
+    return page.render({canvasContext: p.canvas.getContext('2d'), viewport}).promise.then(() => {
+      p.rendered = true;
+    });
+  });
+}
+
+function goToPage(n){
+  if (n < 1 || n > numPages || n === currentPage) return;
+  currentPage = n;
+  ensurePageRendered(n).then(() => {
+    if (!continuousMode) showOnlyPage(n);
+    else pagesData[n].wrapper.scrollIntoView({block: 'start'});
+    pageSelect.value = n;
+  });
+}
+document.getElementById('prevPage').addEventListener('click', () => goToPage(currentPage - 1));
+document.getElementById('nextPage').addEventListener('click', () => goToPage(currentPage + 1));
+pageSelect.addEventListener('change', () => goToPage(parseInt(pageSelect.value, 10)));
+
+continuousToggle.addEventListener('click', async () => {
+  continuousMode = !continuousMode;
+  continuousToggle.classList.toggle('active', continuousMode);
+  if (continuousMode){
+    setStatus('Rendering all pages for continuous scroll…');
+    for (let n = 1; n <= numPages; n++) await ensurePageRendered(n);
+    pagesContainer.classList.add('continuous-mode');
+    for (const k in pagesData) pagesData[k].wrapper.classList.add('visible');
+    setStatus('Continuous scroll on — scroll freely, or use the page controls to jump.');
+    pagesData[currentPage].wrapper.scrollIntoView({block: 'start'});
+  } else {
+    pagesContainer.classList.remove('continuous-mode');
+    showOnlyPage(currentPage);
+    setStatus('');
+  }
+});
+
+// ---------- zoom (Ctrl+scroll anchors to the cursor, not the top-left) ----------
+
+function applyZoom(){
+  pagesContainer.style.width = zoom + '%';
+  zoomLabel.textContent = zoom + '%';
+}
+function zoomStep(delta){ zoom = Math.min(400, Math.max(25, zoom + delta)); }
+
+document.getElementById('zoomIn').addEventListener('click', () => { zoomStep(25); applyZoom(); });
+document.getElementById('zoomOut').addEventListener('click', () => { zoomStep(-25); applyZoom(); });
+document.getElementById('zoomReset').addEventListener('click', () => { zoom = 100; applyZoom(); });
+
+scrollArea.addEventListener('wheel', e => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  const rect = scrollArea.getBoundingClientRect();
+  const cursorX = e.clientX - rect.left, cursorY = e.clientY - rect.top;
+  const contentX = scrollArea.scrollLeft + cursorX;
+  const contentY = scrollArea.scrollTop + cursorY;
+  const oldZoom = zoom;
+  zoomStep(e.deltaY < 0 ? 25 : -25);
+  if (zoom === oldZoom) return;
+  const ratio = zoom / oldZoom;
+  applyZoom();
+  scrollArea.scrollLeft = contentX * ratio - cursorX;
+  scrollArea.scrollTop = contentY * ratio - cursorY;
+}, {passive: false});
+
+// ---------- coordinate helpers ----------
+
+function toSvgPoint(e, svgEl){
+  const pt = svgEl.createSVGPoint();
+  pt.x = e.clientX; pt.y = e.clientY;
+  return pt.matrixTransform(svgEl.getScreenCTM().inverse());
+}
+
+// ---------- press-and-hold crop placement (freeform, delegated across all pages) ----------
+
+const MIN_CROP = 10;
+const TAP_FALLBACK_W = 60;
+const TAP_FALLBACK_H = 44;
+
+let placing = null; // {rectEl, svgEl, canvasEl, x0, y0, x1, y1, pointerId}
+let active = null;  // {id, mode, svgEl, ...}
+
+pagesContainer.addEventListener('pointerdown', e => {
+  const svgEl = e.target.closest('svg.page-overlay');
+  if (!svgEl) return;
+  if (e.target !== svgEl) return; // an existing clone's own element handles itself
+  if (e.button !== undefined && e.button !== 0) return;
+  if (!scrollArea.classList.contains('active')) return;
+  deselectAll();
+  const pageNum = parseInt(svgEl.dataset.page, 10);
+  const canvasEl = pagesData[pageNum].canvas;
+  const p = toSvgPoint(e, svgEl);
+  const rectEl = document.createElementNS(svgNS, 'rect');
+  rectEl.setAttribute('class', 'placing-rect');
+  svgEl.appendChild(rectEl);
+  placing = {rectEl, svgEl, canvasEl, x0: p.x, y0: p.y, x1: p.x, y1: p.y, pointerId: e.pointerId};
+  updatePlacingRect();
+  svgEl.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+
+function updatePlacingRect(){
+  const {rectEl, x0, y0, x1, y1} = placing;
+  const x = Math.min(x0, x1), y = Math.min(y0, y1);
+  const w = Math.abs(x1 - x0), h = Math.abs(y1 - y0);
+  rectEl.setAttribute('x', x); rectEl.setAttribute('y', y);
+  rectEl.setAttribute('width', w); rectEl.setAttribute('height', h);
+}
+
+window.addEventListener('pointermove', e => {
+  if (placing && e.pointerId === placing.pointerId){
+    const p = toSvgPoint(e, placing.svgEl);
+    placing.x1 = p.x; placing.y1 = p.y;
+    updatePlacingRect();
+    return;
+  }
+  handleCloneDragMove(e);
+});
+
+window.addEventListener('pointerup', e => {
+  if (placing && e.pointerId === placing.pointerId){
+    finalizePlacement();
+    return;
+  }
+  active = null;
+});
+window.addEventListener('pointercancel', e => {
+  if (placing && e.pointerId === placing.pointerId){
+    placing.rectEl.remove();
+    placing = null;
+    return;
+  }
+  active = null;
+});
+
+function finalizePlacement(){
+  const {rectEl, svgEl, canvasEl, x0, y0, x1, y1} = placing;
+  rectEl.remove();
+  placing = null;
+
+  let x = Math.min(x0, x1), y = Math.min(y0, y1);
+  let w = Math.abs(x1 - x0), h = Math.abs(y1 - y0);
+  if (w < MIN_CROP || h < MIN_CROP){
+    w = TAP_FALLBACK_W; h = TAP_FALLBACK_H;
+    x = x0 - w/2; y = y0 - h/2;
+  }
+  const result = cropAndProcess(x, y, w, h, canvasEl);
+  if (result) createCloneFromResult(result, 0, svgEl);
+}
+
+// Crops a plain rectangle and strips the near-white background, recoloring ink red.
+// Copies pixels 1:1 from the source page canvas (no upscale/interpolation) so the
+// result matches the PDF's native render quality exactly, with a graduated alpha
+// fade at edges (rather than a hard cutoff) to keep lines looking smooth.
+function cropAndProcess(x, y, w, h, canvasEl){
+  const bw = canvasEl.width, bh = canvasEl.height;
+  let sx = Math.round(x), sy = Math.round(y);
+  sx = Math.max(0, Math.min(sx, bw - w));
+  sy = Math.max(0, Math.min(sy, bh - h));
+  const cw = Math.min(Math.round(w), bw), ch = Math.min(Math.round(h), bh);
+  const nw = cw * SUPERSAMPLE, nh = ch * SUPERSAMPLE;
+
+  const temp = document.createElement('canvas');
+  temp.width = nw; temp.height = nh;
+  const tctx = temp.getContext('2d');
+  tctx.imageSmoothingEnabled = false;
+  tctx.drawImage(canvasEl, sx, sy, cw, ch, 0, 0, nw, nh);
+
+  const imgData = tctx.getImageData(0, 0, nw, nh);
+  const d = imgData.data;
+  for (let i = 0; i < d.length; i += 4){
+    const b = (d[i] + d[i+1] + d[i+2]) / 3;
+    let alpha;
+    if (b >= BG_THRESHOLD) alpha = 0;
+    else if (b >= FADE_LOW) alpha = Math.round(255 * (BG_THRESHOLD - b) / (BG_THRESHOLD - FADE_LOW));
+    else alpha = 255;
+    d[i] = RED_RGB[0]; d[i+1] = RED_RGB[1]; d[i+2] = RED_RGB[2]; d[i+3] = alpha;
+  }
+  tctx.putImageData(imgData, 0, 0);
+
+  return {sx, sy, cw, ch, nw, nh, dataUrl: temp.toDataURL('image/png')};
+}
+
+function createCloneFromResult(result, rot, svgEl){
+  const {sx, sy, cw, ch, dataUrl} = result;
+  const nw = result.nw || cw, nh = result.nh || ch;
+  const id = 'c' + (++cloneCount);
+  const g = document.createElementNS(svgNS,'g');
+  g.setAttribute('class','clone');
+
+  const image = document.createElementNS(svgNS,'image');
+  image.setAttribute('x', -cw/2); image.setAttribute('y', -ch/2);
+  image.setAttribute('width', cw); image.setAttribute('height', ch);
+  image.setAttributeNS('http://www.w3.org/1999/xlink','href', dataUrl);
+  image.setAttribute('href', dataUrl);
+
+  const hit = document.createElementNS(svgNS,'rect');
+  hit.setAttribute('class','hit');
+  hit.setAttribute('x', -cw/2); hit.setAttribute('y', -ch/2);
+  hit.setAttribute('width', cw); hit.setAttribute('height', ch);
+
+  const handleLine = document.createElementNS(svgNS,'line');
+  handleLine.setAttribute('class','handle-line');
+  handleLine.setAttribute('x1',0); handleLine.setAttribute('y1', -ch/2);
+  handleLine.setAttribute('x2',0); handleLine.setAttribute('y2', -ch/2 - 18);
+
+  const handle = document.createElementNS(svgNS,'circle');
+  handle.setAttribute('class','handle');
+  handle.setAttribute('cx',0); handle.setAttribute('cy', -ch/2 - 18); handle.setAttribute('r',6);
+
+  const resizeHandle = document.createElementNS(svgNS,'rect');
+  resizeHandle.setAttribute('class','resize-handle');
+  resizeHandle.setAttribute('x', cw/2 - 5); resizeHandle.setAttribute('y', ch/2 - 5);
+  resizeHandle.setAttribute('width', 10); resizeHandle.setAttribute('height', 10);
+
+  const del = document.createElementNS(svgNS,'g');
+  del.setAttribute('class','del-btn');
+  del.setAttribute('transform', `translate(${cw/2},${-ch/2})`);
+  const delCircle = document.createElementNS(svgNS,'circle');
+  delCircle.setAttribute('r',8);
+  const delX = document.createElementNS(svgNS,'text');
+  delX.setAttribute('text-anchor','middle'); delX.setAttribute('dominant-baseline','central');
+  delX.setAttribute('y',1);
+  delX.textContent = '×';
+  del.appendChild(delCircle); del.appendChild(delX);
+
+  const lock = document.createElementNS(svgNS,'g');
+  lock.setAttribute('class','lock-btn');
+  lock.setAttribute('transform', `translate(${-cw/2},${-ch/2})`);
+  const lockCircle = document.createElementNS(svgNS,'circle');
+  lockCircle.setAttribute('r',8);
+  const lockBody = document.createElementNS(svgNS,'rect');
+  lockBody.setAttribute('x',-3.5); lockBody.setAttribute('y',-1); lockBody.setAttribute('width',7); lockBody.setAttribute('height',5.5); lockBody.setAttribute('rx',1);
+  const lockShackle = document.createElementNS(svgNS,'path');
+  lockShackle.setAttribute('d','M -2.4 -1 v -1.6 a 2.4 2.4 0 0 1 4.8 0 v 1.6');
+  lock.appendChild(lockCircle); lock.appendChild(lockBody); lock.appendChild(lockShackle);
+
+  const edit = document.createElementNS(svgNS,'g');
+  edit.setAttribute('class','edit-btn');
+  edit.setAttribute('transform', `translate(${cw/2},${ch/2})`);
+  const editCircle = document.createElementNS(svgNS,'circle');
+  editCircle.setAttribute('r',8);
+  const editPencil = document.createElementNS(svgNS,'path');
+  editPencil.setAttribute('d','M -3 3 L -3.6 4.6 L -2 4 L 2.6 -0.6 L 1.2 -2 Z M 1.6 -2.6 L 3 -1.2');
+  edit.appendChild(editCircle); edit.appendChild(editPencil);
+
+  g.appendChild(image); g.appendChild(hit); g.appendChild(handleLine); g.appendChild(handle); g.appendChild(resizeHandle); g.appendChild(del); g.appendChild(lock); g.appendChild(edit);
+  svgEl.appendChild(g);
+
+  const s = {x: sx + cw/2, y: sy + ch/2, w: cw, h: ch, rot: rot || 0};
+  clones[id] = {g, image, hit, handle, resizeHandle, locked: false, s, nativeW: nw, nativeH: nh, svgEl};
+  applyTransform(id);
+
+  hit.addEventListener('pointerdown', e => { selectClone(id); startDrag(id, e); });
+  image.addEventListener('pointerdown', e => { selectClone(id); startDrag(id, e); });
+  handle.addEventListener('pointerdown', e => startRotate(id, e));
+  resizeHandle.addEventListener('pointerdown', e => startResize(id, e));
+  del.addEventListener('pointerdown', e => e.stopPropagation());
+  del.addEventListener('click', e => { e.stopPropagation(); removeClone(id); });
+  lock.addEventListener('pointerdown', e => e.stopPropagation());
+  lock.addEventListener('click', e => { e.stopPropagation(); toggleLock(id); });
+  edit.addEventListener('pointerdown', e => e.stopPropagation());
+  edit.addEventListener('click', e => { e.stopPropagation(); openEditor(id); });
+
+  return id;
+}
+
+// ---------- selection + copy/paste (Ctrl+C / Ctrl+V) ----------
+
+let selectedCloneId = null;
+let clipboard = null;
+
+function selectClone(id){
+  if (selectedCloneId && selectedCloneId !== id && clones[selectedCloneId]){
+    clones[selectedCloneId].g.classList.remove('selected');
+  }
+  selectedCloneId = id;
+  if (clones[id]) clones[id].g.classList.add('selected');
+}
+function deselectAll(){
+  if (selectedCloneId && clones[selectedCloneId]) clones[selectedCloneId].g.classList.remove('selected');
+  selectedCloneId = null;
+}
+
+window.addEventListener('keydown', e => {
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  if (!(e.ctrlKey || e.metaKey)) return;
+
+  if (e.key === 'c' || e.key === 'C'){
+    if (selectedCloneId && clones[selectedCloneId]){
+      const c = clones[selectedCloneId];
+      clipboard = {dataUrl: c.image.getAttribute('href'), w: c.s.w, h: c.s.h, rot: c.s.rot, nw: c.nativeW, nh: c.nativeH, svgEl: c.svgEl};
+      flashStatus('Copied — press Ctrl+V to paste another one (same size and rotation).');
+      e.preventDefault();
+    }
+  } else if (e.key === 'v' || e.key === 'V'){
+    if (clipboard && scrollArea.classList.contains('active')){
+      pasteClipboard();
+      e.preventDefault();
+    }
+  }
+});
+
+function pasteClipboard(){
+  const {dataUrl, w, h, rot, nw, nh} = clipboard;
+  const svgEl = (selectedCloneId && clones[selectedCloneId]) ? clones[selectedCloneId].svgEl : clipboard.svgEl;
+  let cx, cy;
+  if (selectedCloneId && clones[selectedCloneId] && clones[selectedCloneId].svgEl === svgEl){
+    cx = clones[selectedCloneId].s.x + 26;
+    cy = clones[selectedCloneId].s.y + 26;
+  } else {
+    const vb = svgEl.viewBox.baseVal;
+    cx = vb.width / 2; cy = vb.height / 2;
+  }
+  const sx = Math.round(cx - w/2), sy = Math.round(cy - h/2);
+  const newId = createCloneFromResult({sx, sy, cw: w, ch: h, nw, nh, dataUrl}, rot || 0, svgEl);
+  selectClone(newId);
+}
+
+function toggleLock(id){
+  const c = clones[id];
+  c.locked = !c.locked;
+  c.g.classList.toggle('locked', c.locked);
+  const display = c.locked ? 'none' : '';
+  c.g.querySelector('.handle-line').style.display = display;
+  c.handle.style.display = display;
+  c.resizeHandle.style.display = display;
+}
+
+function applyTransform(id){
+  const c = clones[id];
+  const s = c.s;
+  c.g.setAttribute('transform', `translate(${s.x},${s.y}) rotate(${s.rot})`);
+}
+
+function removeClone(id){
+  clones[id].g.remove();
+  delete clones[id];
+  if (selectedCloneId === id) selectedCloneId = null;
+}
+
+// ---------- drag / rotate / resize ----------
+
+function startDrag(id, e){
+  if (clones[id].locked) return;
+  if (e.button !== undefined && e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const svgEl = clones[id].svgEl;
+  const p = toSvgPoint(e, svgEl);
+  const s = clones[id].s;
+  active = {id, mode:'drag', svgEl, offX: p.x - s.x, offY: p.y - s.y};
+  svgEl.setPointerCapture(e.pointerId);
+}
+function startRotate(id, e){
+  if (clones[id].locked) return;
+  if (e.button !== undefined && e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const svgEl = clones[id].svgEl;
+  const p = toSvgPoint(e, svgEl);
+  const s = clones[id].s;
+  const startAngle = Math.atan2(p.y - s.y, p.x - s.x) * 180 / Math.PI;
+  active = {id, mode:'rotate', svgEl, startAngle, startRot: s.rot};
+  svgEl.setPointerCapture(e.pointerId);
+}
+function startResize(id, e){
+  if (clones[id].locked) return;
+  if (e.button !== undefined && e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const svgEl = clones[id].svgEl;
+  const p = toSvgPoint(e, svgEl);
+  const s = clones[id].s;
+  active = {id, mode:'resize', svgEl, startDist: Math.hypot(p.x - s.x, p.y - s.y), startW: s.w, startH: s.h};
+  svgEl.setPointerCapture(e.pointerId);
+}
+function handleCloneDragMove(e){
+  if (!active) return;
+  const c = clones[active.id];
+  if (!c || c.locked) { active = null; return; }
+  const p = toSvgPoint(e, active.svgEl);
+  const s = c.s;
+  if (active.mode === 'drag'){
+    s.x = p.x - active.offX;
+    s.y = p.y - active.offY;
+    applyTransform(active.id);
+  } else if (active.mode === 'rotate'){
+    const angle = Math.atan2(p.y - s.y, p.x - s.x) * 180 / Math.PI;
+    s.rot = active.startRot + (angle - active.startAngle);
+    applyTransform(active.id);
+  } else if (active.mode === 'resize'){
+    const dist = Math.hypot(p.x - s.x, p.y - s.y);
+    const factor = Math.max(0.2, dist / Math.max(1, active.startDist));
+    s.w = Math.max(16, active.startW * factor);
+    s.h = Math.max(16, active.startH * factor);
+    resizeClone(active.id);
+  }
+}
+
+function resizeClone(id){
+  const c = clones[id];
+  const w = c.s.w, h = c.s.h;
+  c.image.setAttribute('x', -w/2); c.image.setAttribute('y', -h/2);
+  c.image.setAttribute('width', w); c.image.setAttribute('height', h);
+  c.hit.setAttribute('x', -w/2); c.hit.setAttribute('y', -h/2);
+  c.hit.setAttribute('width', w); c.hit.setAttribute('height', h);
+  const line = c.g.querySelector('.handle-line');
+  line.setAttribute('y1', -h/2); line.setAttribute('y2', -h/2 - 18);
+  c.handle.setAttribute('cy', -h/2 - 18);
+  c.resizeHandle.setAttribute('x', w/2 - 5); c.resizeHandle.setAttribute('y', h/2 - 5);
+  c.g.querySelector('.del-btn').setAttribute('transform', `translate(${w/2},${-h/2})`);
+  c.g.querySelector('.lock-btn').setAttribute('transform', `translate(${-w/2},${-h/2})`);
+  c.g.querySelector('.edit-btn').setAttribute('transform', `translate(${w/2},${h/2})`);
+}
+
+clearClonesBtn.addEventListener('click', () => {
+  if (!confirm('Remove every copy on every page?')) return;
+  for (const id in clones) clones[id].g.remove();
+  for (const k in clones) delete clones[k];
+  selectedCloneId = null;
+});
+
+// ---------- edit modal: manual eraser + line-thickness cleanup ----------
+
+const editBackdrop = document.getElementById('editBackdrop');
+const editCanvas = document.getElementById('editCanvas');
+const toolErase = document.getElementById('toolErase');
+const toolRestore = document.getElementById('toolRestore');
+const toolFill = document.getElementById('toolFill');
+const brushSize = document.getElementById('brushSize');
+const thicknessAmount = document.getElementById('thicknessAmount');
+const thickenBtn = document.getElementById('thickenBtn');
+const flipHBtn = document.getElementById('flipHBtn');
+const flipVBtn = document.getElementById('flipVBtn');
+const undoBtn = document.getElementById('undoBtn');
+const resetEditBtn = document.getElementById('resetEditBtn');
+const cancelEditBtn = document.getElementById('cancelEditBtn');
+const doneEditBtn = document.getElementById('doneEditBtn');
+
+let editSession = null;
+
+function openEditor(id){
+  const c = clones[id];
+  const w = c.nativeW || c.s.w, h = c.nativeH || c.s.h;
+  const tmp = document.createElement('canvas');
+  tmp.width = w; tmp.height = h;
+  const tctx = tmp.getContext('2d');
+  const im = new Image();
+  im.onload = () => {
+    tctx.drawImage(im, 0, 0, w, h);
+    const data = tctx.getImageData(0, 0, w, h);
+    editSession = {
+      cloneId: id, w, h,
+      current: data,
+      original: new Uint8ClampedArray(data.data),
+      history: [],
+      tool: 'erase',
+      drawing: false
+    };
+    editCanvas.width = w; editCanvas.height = h;
+    const scale = Math.max(1, Math.min(6, 480 / Math.max(w, h)));
+    editCanvas.style.width = (w * scale) + 'px';
+    editCanvas.style.height = (h * scale) + 'px';
+    redrawEditCanvas();
+    toolErase.classList.add('active'); toolRestore.classList.remove('active'); toolFill.classList.remove('active');
+    editBackdrop.classList.add('active');
+  };
+  im.src = c.image.getAttribute('href');
+}
+
+function redrawEditCanvas(){
+  editCanvas.getContext('2d').putImageData(editSession.current, 0, 0);
+}
+
+function pushHistory(){
+  editSession.history.push(new Uint8ClampedArray(editSession.current.data));
+  if (editSession.history.length > 20) editSession.history.shift();
+}
+
+function brushAt(px, py){
+  const {current, original, w, h, tool} = editSession;
+  const r = parseInt(brushSize.value, 10);
+  const d = current.data;
+  for (let y = Math.max(0, py-r); y <= Math.min(h-1, py+r); y++){
+    for (let x = Math.max(0, px-r); x <= Math.min(w-1, px+r); x++){
+      if ((x-px)*(x-px) + (y-py)*(y-py) > r*r) continue;
+      const i = (y*w + x) * 4;
+      if (tool === 'erase'){
+        d[i+3] = 0;
+      } else {
+        d[i] = original[i]; d[i+1] = original[i+1]; d[i+2] = original[i+2]; d[i+3] = original[i+3];
+      }
+    }
+  }
+}
+
+function thickenLines(radius){
+  const {current, w, h} = editSession;
+  const src = current.data;
+  const out = new Uint8ClampedArray(src.length);
+  const rr = radius * radius;
+  for (let y = 0; y < h; y++){
+    for (let x = 0; x < w; x++){
+      let maxA = 0;
+      for (let dy = -radius; dy <= radius; dy++){
+        const ny = y + dy;
+        if (ny < 0 || ny >= h) continue;
+        const dxMax = Math.floor(Math.sqrt(Math.max(0, rr - dy*dy)));
+        for (let dx = -dxMax; dx <= dxMax; dx++){
+          const nx = x + dx;
+          if (nx < 0 || nx >= w) continue;
+          const a = src[(ny*w + nx)*4 + 3];
+          if (a > maxA) maxA = a;
+          if (maxA === 255) break;
+        }
+        if (maxA === 255) break;
+      }
+      const oi = (y*w + x) * 4;
+      if (maxA > 0){
+        out[oi] = RED_RGB[0]; out[oi+1] = RED_RGB[1]; out[oi+2] = RED_RGB[2]; out[oi+3] = maxA;
+      }
+    }
+  }
+  current.data.set(out);
+}
+
+thickenBtn.addEventListener('click', () => {
+  if (!editSession) return;
+  pushHistory();
+  thickenLines(parseInt(thicknessAmount.value, 10));
+  redrawEditCanvas();
+});
+
+// Flood-fills the connected transparent (unmarked) region touching the clicked
+// pixel with opaque white, so an enclosed shape can be given a solid white backing.
+const FILL_ALPHA_THRESHOLD = 40;
+function floodFillAt(px, py){
+  const {current, w, h} = editSession;
+  const d = current.data;
+  if (px < 0 || px >= w || py < 0 || py >= h) return;
+  const startIdx = (py*w + px) * 4;
+  if (d[startIdx+3] >= FILL_ALPHA_THRESHOLD) return; // clicked on ink, not an open area
+
+  const visited = new Uint8Array(w*h);
+  const stack = [px, py];
+  visited[py*w + px] = 1;
+
+  while (stack.length){
+    const y = stack.pop();
+    const x = stack.pop();
+    const i = (y*w + x) * 4;
+    d[i] = 255; d[i+1] = 255; d[i+2] = 255; d[i+3] = 255;
+
+    const neighbors = [[x+1,y],[x-1,y],[x,y+1],[x,y-1]];
+    for (const [nx, ny] of neighbors){
+      if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+      const vi = ny*w + nx;
+      if (visited[vi]) continue;
+      if (d[vi*4 + 3] < FILL_ALPHA_THRESHOLD){
+        visited[vi] = 1;
+        stack.push(nx, ny);
+      }
+    }
+  }
+}
+
+// Flips both the working image and the original reference (so Restore stays
+// consistent with the new orientation) either horizontally or vertically.
+function flipData(d, w, h, horizontal){
+  if (horizontal){
+    for (let y = 0; y < h; y++){
+      for (let x = 0; x < Math.floor(w/2); x++){
+        const i1 = (y*w + x) * 4, i2 = (y*w + (w-1-x)) * 4;
+        for (let k = 0; k < 4; k++){ const t = d[i1+k]; d[i1+k] = d[i2+k]; d[i2+k] = t; }
+      }
+    }
+  } else {
+    for (let y = 0; y < Math.floor(h/2); y++){
+      for (let x = 0; x < w; x++){
+        const i1 = (y*w + x) * 4, i2 = ((h-1-y)*w + x) * 4;
+        for (let k = 0; k < 4; k++){ const t = d[i1+k]; d[i1+k] = d[i2+k]; d[i2+k] = t; }
+      }
+    }
+  }
+}
+function flipEdit(horizontal){
+  const {current, original, w, h} = editSession;
+  flipData(current.data, w, h, horizontal);
+  flipData(original, w, h, horizontal);
+}
+
+flipHBtn.addEventListener('click', () => {
+  if (!editSession) return;
+  pushHistory();
+  flipEdit(true);
+  redrawEditCanvas();
+});
+flipVBtn.addEventListener('click', () => {
+  if (!editSession) return;
+  pushHistory();
+  flipEdit(false);
+  redrawEditCanvas();
+});
+
+function editCanvasPoint(e){
+  const rect = editCanvas.getBoundingClientRect();
+  const x = Math.round((e.clientX - rect.left) / rect.width * editSession.w);
+  const y = Math.round((e.clientY - rect.top) / rect.height * editSession.h);
+  return {x, y};
+}
+
+editCanvas.addEventListener('pointerdown', e => {
+  if (!editSession) return;
+  e.preventDefault();
+  const {x, y} = editCanvasPoint(e);
+  if (editSession.tool === 'fill'){
+    pushHistory();
+    floodFillAt(x, y);
+    redrawEditCanvas();
+    return;
+  }
+  pushHistory();
+  editSession.drawing = true;
+  brushAt(x, y);
+  redrawEditCanvas();
+  editCanvas.setPointerCapture(e.pointerId);
+});
+editCanvas.addEventListener('pointermove', e => {
+  if (!editSession || !editSession.drawing || editSession.tool === 'fill') return;
+  const {x, y} = editCanvasPoint(e);
+  brushAt(x, y);
+  redrawEditCanvas();
+});
+editCanvas.addEventListener('pointerup', () => { if (editSession) editSession.drawing = false; });
+editCanvas.addEventListener('pointercancel', () => { if (editSession) editSession.drawing = false; });
+
+function setEditTool(tool){
+  editSession.tool = tool;
+  toolErase.classList.toggle('active', tool === 'erase');
+  toolRestore.classList.toggle('active', tool === 'restore');
+  toolFill.classList.toggle('active', tool === 'fill');
+}
+toolErase.addEventListener('click', () => setEditTool('erase'));
+toolRestore.addEventListener('click', () => setEditTool('restore'));
+toolFill.addEventListener('click', () => setEditTool('fill'));
+
+undoBtn.addEventListener('click', () => {
+  if (!editSession || editSession.history.length === 0) return;
+  const prev = editSession.history.pop();
+  editSession.current.data.set(prev);
+  redrawEditCanvas();
+});
+resetEditBtn.addEventListener('click', () => {
+  if (!editSession) return;
+  pushHistory();
+  editSession.current.data.set(editSession.original);
+  redrawEditCanvas();
+});
+cancelEditBtn.addEventListener('click', () => {
+  editBackdrop.classList.remove('active');
+  editSession = null;
+});
+doneEditBtn.addEventListener('click', () => {
+  if (!editSession) return;
+  const {cloneId, current} = editSession;
+  const out = document.createElement('canvas');
+  out.width = editSession.w; out.height = editSession.h;
+  out.getContext('2d').putImageData(current, 0, 0);
+  const dataUrl = out.toDataURL('image/png');
+  const c = clones[cloneId];
+  if (c){
+    c.image.setAttribute('href', dataUrl);
+    c.image.setAttributeNS('http://www.w3.org/1999/xlink','href', dataUrl);
+  }
+  editBackdrop.classList.remove('active');
+  editSession = null;
+});
+
+// ---------- export ----------
+
+function buildExportSvg(svgEl){
+  const clone = svgEl.cloneNode(true);
+  clone.querySelectorAll('.hit, .handle-line, .handle, .resize-handle, .del-btn, .lock-btn, .edit-btn').forEach(el => el.remove());
+  return clone;
+}
+
+function rasterizePage(svgEl, canvasEl){
+  return new Promise((resolve, reject) => {
+    const svgData = new XMLSerializer().serializeToString(buildExportSvg(svgEl));
+    const svgBlob = new Blob([svgData], {type:'image/svg+xml;charset=utf-8'});
+    const url = URL.createObjectURL(svgBlob);
+    const img = new Image();
+    img.onload = () => {
+      const out = document.createElement('canvas');
+      out.width = canvasEl.width; out.height = canvasEl.height;
+      out.getContext('2d').drawImage(img, 0, 0, out.width, out.height);
+      URL.revokeObjectURL(url);
+      resolve(out);
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+exportBtn.addEventListener('click', async () => {
+  exportBtn.disabled = true;
+  const prevLabel = exportBtn.textContent;
+  exportBtn.textContent = 'Preparing download…';
+  try {
+    if (isPdf){
+      await exportFullPdf();
+    } else {
+      await exportFlatImage();
+    }
+  } catch(err){
+    alert('Export failed: ' + err.message);
+  }
+  exportBtn.disabled = false;
+  exportBtn.textContent = prevLabel;
+});
+
+async function exportFlatImage(){
+  const p = pagesData[1];
+  const overlayCanvas = await rasterizePage(p.svg, p.canvas);
+  const out = document.createElement('canvas');
+  out.width = p.canvas.width; out.height = p.canvas.height;
+  const ctx = out.getContext('2d');
+  ctx.drawImage(p.canvas, 0, 0);
+  ctx.drawImage(overlayCanvas, 0, 0);
+  out.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'redline-markup.png';
+    a.click();
+  });
+}
+
+async function exportFullPdf(){
+  const originalBytes = await currentFile.arrayBuffer();
+  const pdfDocOut = await PDFLib.PDFDocument.load(originalBytes);
+  const pdfPages = pdfDocOut.getPages();
+
+  for (let n = 1; n <= numPages; n++){
+    const p = pagesData[n];
+    if (!p.rendered || !p.svg.querySelector('.clone')) continue;
+    const overlayCanvas = await rasterizePage(p.svg, p.canvas);
+    const overlayBytes = await (await fetch(overlayCanvas.toDataURL('image/png'))).arrayBuffer();
+    const pngImage = await pdfDocOut.embedPng(overlayBytes);
+    const page = pdfPages[n - 1];
+    page.drawImage(pngImage, {x: 0, y: 0, width: page.getWidth(), height: page.getHeight()});
+  }
+
+  const outBytes = await pdfDocOut.save();
+  const blob = new Blob([outBytes], {type: 'application/pdf'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const baseName = (currentFile.name || 'drawing').replace(/\.pdf$/i, '');
+  a.download = `${baseName}-redlined.pdf`;
+  a.click();
+}
+</script>
+</body>
+</html>
