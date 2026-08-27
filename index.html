@@ -31,6 +31,9 @@
   .zoomctl{display:flex; align-items:center; gap:6px; font-size:13px; color:var(--ink-soft);}
   .zoomctl button{padding:5px 10px;}
   .zoomctl span{min-width:42px; text-align:center; font-weight:500; color:var(--ink);}
+  .toolbar button .btn-icon{display:inline-block; vertical-align:-3px; margin-right:6px;}
+  .tool-with-size{position:relative; display:inline-flex;}
+  .tool-with-size select{position:absolute; top:calc(100% + 6px); left:0; z-index:6; box-shadow:0 4px 12px rgba(0,0,0,.18);}
   .spacer{flex:1;}
   .status{font-size:12px; color:var(--ink-soft); padding:0 24px 8px; min-height:16px;}
   .hint{font-size:12px; color:var(--ink-soft); padding:0 24px 12px;}
@@ -137,24 +140,43 @@
     <button id="zoomReset">Reset</button>
   </span>
   <button id="clearClonesBtn" disabled>Remove PDF</button>
-  <button id="addRedlineBtn" disabled>Add Redline</button>
-  <button id="addXBtn" disabled>Add X</button>
-  <select id="xSizeInput" title="X size" style="display:none; font-size:13px; padding:5px 6px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--ink);">
-    <option value="12">Tiny (12px)</option>
-    <option value="20" selected>Small (20px)</option>
-    <option value="32">Medium (32px)</option>
-    <option value="48">Large (48px)</option>
-    <option value="72">X-Large (72px)</option>
-    <option value="100">Huge (100px)</option>
-  </select>
-  <button id="addLineTagBtn" disabled>Add Measurement</button>
-  <select id="lineTagSizeInput" title="Measurement size" style="display:none; font-size:13px; padding:5px 6px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--ink);">
-    <option value="12">Tiny (12px)</option>
-    <option value="20" selected>Small (20px)</option>
-    <option value="32">Medium (32px)</option>
-    <option value="48">Large (48px)</option>
-    <option value="72">X-Large (72px)</option>
-  </select>
+  <button id="addRedlineBtn" disabled><svg class="btn-icon" width="15" height="15" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+      <rect x="2.5" y="2.5" width="11" height="11" rx="1.2" fill="none" stroke="#ff9640" stroke-width="1.3" stroke-dasharray="2.1 2"/>
+      <rect x="0.5" y="0.5" width="3" height="3" fill="#ff9640"/>
+      <rect x="12.5" y="0.5" width="3" height="3" fill="#ff9640"/>
+      <rect x="0.5" y="12.5" width="3" height="3" fill="#ff9640"/>
+      <rect x="12.5" y="12.5" width="3" height="3" fill="#ff9640"/>
+    </svg>Add Redline</button>
+  <span class="tool-with-size">
+    <button id="addXBtn" disabled><svg class="btn-icon" width="14" height="14" viewBox="-10 -10 20 20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="-8" y1="-8" x2="8" y2="8" stroke="#ff5c3d" stroke-width="2.6" stroke-linecap="round"/>
+        <line x1="-8" y1="8" x2="8" y2="-8" stroke="#ff5c3d" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>Add X</button>
+    <select id="xSizeInput" title="X size" style="display:none; font-size:13px; padding:5px 6px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--ink);">
+      <option value="12">Tiny (12px)</option>
+      <option value="20" selected>Small (20px)</option>
+      <option value="32">Medium (32px)</option>
+      <option value="48">Large (48px)</option>
+      <option value="72">X-Large (72px)</option>
+      <option value="100">Huge (100px)</option>
+    </select>
+  </span>
+  <span class="tool-with-size">
+    <button id="addLineTagBtn" disabled><svg class="btn-icon" width="24" height="10" viewBox="-30 -10 60 20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="-28" y1="0" x2="-9" y2="0" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
+        <line x1="9" y1="0" x2="28" y2="0" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
+        <line x1="-31" y1="6" x2="-25" y2="-6" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
+        <line x1="25" y1="6" x2="31" y2="-6" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
+        <rect x="-9" y="-6" width="18" height="12" fill="none" stroke="#ff5c3d" stroke-width="2"/>
+      </svg>Add Measurement</button>
+    <select id="lineTagSizeInput" title="Measurement size" style="display:none; font-size:13px; padding:5px 6px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--ink);">
+      <option value="12">Tiny (12px)</option>
+      <option value="20" selected>Small (20px)</option>
+      <option value="32">Medium (32px)</option>
+      <option value="48">Large (48px)</option>
+      <option value="72">X-Large (72px)</option>
+    </select>
+  </span>
   <div class="spacer"></div>
   <button id="exportBtn" class="primary" disabled>Download redlined PDF</button>
 </div>
@@ -1029,7 +1051,7 @@ function createXMark(svgEl, cx, cy, size){
   g.setAttribute('class','clone x-mark');
 
   const half = size / 2;
-  const strokeW = Math.max(2, size / 10);
+  const strokeW = Math.max(3, size / 6);
 
   const line1 = document.createElementNS(svgNS,'line');
   line1.setAttribute('x1', -half); line1.setAttribute('y1', -half);
@@ -1351,7 +1373,7 @@ function updateXPreviewVisual(){
   const s = xPreviewScreenSize;
   const half = s / 2;
   const inset = half * 0.8;
-  const stroke = Math.max(1.5, s / 9);
+  const stroke = Math.max(2.5, s / 6);
   xCursorPreview.setAttribute('viewBox', `${-half} ${-half} ${s} ${s}`);
   xCursorPreview.setAttribute('width', s);
   xCursorPreview.setAttribute('height', s);
@@ -2084,7 +2106,143 @@ doneEditBtn.addEventListener('click', () => {
   editSession = null;
 });
 
-// ---------- export ----------
+// ---------- per-clone export (each redline becomes its own separate, removable PDF annotation) ----------
+//
+// exportFullPdf() used to flatten every redline on a page into ONE big raster image
+// covering the whole sheet — a single, immovable picture once downloaded, with
+// nothing individually selectable. A later version embedded each redline as its
+// own image XObject drawn directly into the page's content stream, which let each
+// one be cropped/positioned separately — but plain content-stream drawing still
+// isn't reliably selectable/deletable with Adobe's basic tools; recognizing loose
+// drawing operators as "objects" depends on Acrobat's content-editing heuristics,
+// which can miss them on complex, rotated technical drawings like these.
+//
+// PDF annotations (the same mechanism behind Acrobat's own Stamp/Comment tools —
+// and, not coincidentally, exactly what this project's own "Red-Line" cover stamp
+// already uses on every sheet) are guaranteed clickable, draggable, and deletable
+// with the plain Select tool in any compliant PDF viewer, no "Edit PDF" mode
+// required. So each redline/X/measurement is now embedded as its own /Subtype
+// /Stamp annotation with a small appearance-stream image, rather than as raw
+// page content — giving real, per-object delete/move in Adobe out of the box.
+
+const CHROME_SELECTOR = '.hit, .handle-line, .handle, .resize-handle, .line-end-handle, .del-btn, .lock-btn, .edit-btn, .front-btn, .back-btn';
+const CLONE_CROP_PAD = 24; // page-canvas pixels of margin around each clone's tight geometry bbox, to cover stroke width/anti-aliasing
+
+// Embeds `image` as an independently selectable/movable/deletable Stamp annotation
+// on `page`, rather than drawing it into the page's content stream. (x, y, rotateDeg)
+// follow the exact same convention as the page.drawImage() rotation-correction math
+// this replaced: (x, y) is where local (0,0) of a width×height box lands in raw
+// (unrotated) page space after rotating by rotateDeg about that local origin. Rect
+// is set to the *exact* transformed bounding box of that box, so no extra implicit
+// scaling gets introduced when the viewer maps the appearance stream onto Rect.
+function addImageStampAnnotation(pdfDoc, page, image, x, y, width, height, rotateDeg){
+  const {context} = pdfDoc;
+  const rad = (rotateDeg || 0) * Math.PI / 180;
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  const matrix = [cos, sin, -sin, cos, x, y];
+
+  const corners = [[0,0],[width,0],[0,height],[width,height]].map(([lx,ly]) => [
+    matrix[0]*lx + matrix[2]*ly + matrix[4],
+    matrix[1]*lx + matrix[3]*ly + matrix[5],
+  ]);
+  const xs = corners.map(pt => pt[0]), ys = corners.map(pt => pt[1]);
+  const rect = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+
+  const apStream = context.stream(`q ${width} 0 0 ${height} 0 0 cm /Im0 Do Q`, {
+    Type: 'XObject',
+    Subtype: 'Form',
+    FormType: 1,
+    BBox: [0, 0, width, height],
+    Matrix: matrix,
+    Resources: {XObject: {Im0: image.ref}},
+  });
+  const apRef = context.register(apStream);
+
+  const annotDict = context.obj({
+    Type: 'Annot',
+    Subtype: 'Stamp',
+    Rect: rect,
+    AP: {N: apRef},
+    F: 4, // Print flag — keeps it visible and interactive like a normal annotation
+    Border: [0, 0, 0],
+  });
+  const annotRef = context.register(annotDict);
+  page.node.addAnnot(annotRef);
+}
+
+// Tight bounding box of one clone's actual drawable geometry, in the clone group's
+// own *local* (pre-transform) coordinate space — i.e. before its translate/rotate.
+function getCloneLocalBBox(c){
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const child of Array.from(c.g.children)){
+    if (child.matches && child.matches(CHROME_SELECTOR)) continue;
+    if (typeof child.getBBox !== 'function') continue;
+    let b;
+    try { b = child.getBBox(); } catch (e) { continue; }
+    if (b.width === 0 && b.height === 0 && b.x === 0 && b.y === 0) continue;
+    minX = Math.min(minX, b.x); minY = Math.min(minY, b.y);
+    maxX = Math.max(maxX, b.x + b.width); maxY = Math.max(maxY, b.y + b.height);
+  }
+  if (!isFinite(minX)) return null;
+  return {minX, minY, maxX, maxY};
+}
+
+// Same bounding box, rotated+translated by the clone's own placement (s.x, s.y,
+// s.rot) into the shared page-overlay SVG's coordinate space (i.e. page-canvas
+// pixels) — the space the full-page overlay used to be rasterized in.
+function getClonePagePixelBBox(c){
+  const local = getCloneLocalBBox(c);
+  if (!local) return null;
+  const rad = (c.s.rot || 0) * Math.PI / 180;
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  const corners = [
+    [local.minX, local.minY], [local.maxX, local.minY],
+    [local.minX, local.maxY], [local.maxX, local.maxY],
+  ];
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [lx, ly] of corners){
+    const px = c.s.x + lx * cos - ly * sin;
+    const py = c.s.y + lx * sin + ly * cos;
+    minX = Math.min(minX, px); minY = Math.min(minY, py);
+    maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
+  }
+  return {minX, minY, maxX, maxY};
+}
+
+// Rasterizes just one clone: strips UI chrome and every *other* clone out of a
+// detached copy of the page SVG, then renders only the given pixel rectangle
+// (at 1:1 scale, same convention the old full-page rasterizePage() used) so the
+// output PNG contains nothing but that single redline on a transparent background.
+async function rasterizeSingleClone(svgEl, keepIndex, rectPx){
+  const stripped = svgEl.cloneNode(true);
+  stripped.querySelectorAll(CHROME_SELECTOR).forEach(el => el.remove());
+  const strippedClones = stripped.querySelectorAll('.clone');
+  strippedClones.forEach((el, i) => { if (i !== keepIndex) el.remove(); });
+
+  const w = Math.round(rectPx.maxX - rectPx.minX);
+  const h = Math.round(rectPx.maxY - rectPx.minY);
+  stripped.setAttribute('viewBox', `${rectPx.minX} ${rectPx.minY} ${w} ${h}`);
+  stripped.setAttribute('width', w);
+  stripped.setAttribute('height', h);
+
+  const svgData = new XMLSerializer().serializeToString(stripped);
+  const blob = new Blob([svgData], {type: 'image/svg+xml;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = reject;
+      im.src = url;
+    });
+    const out = document.createElement('canvas');
+    out.width = w; out.height = h;
+    out.getContext('2d').drawImage(img, 0, 0, w, h);
+    return out;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 function buildExportSvg(svgEl){
   const clone = svgEl.cloneNode(true);
@@ -2150,12 +2308,66 @@ async function exportFullPdf(){
 
   for (let n = 1; n <= numPages; n++){
     const p = pagesData[n];
-    if (!p.rendered || !p.svg.querySelector('.clone')) continue;
-    const overlayCanvas = await rasterizePage(p.svg, p.canvas);
-    const overlayBytes = await (await fetch(overlayCanvas.toDataURL('image/png'))).arrayBuffer();
-    const pngImage = await pdfDocOut.embedPng(overlayBytes);
+    const cloneEls = p.rendered ? Array.from(p.svg.querySelectorAll('.clone')) : [];
+    if (cloneEls.length === 0) continue;
     const page = pdfPages[n - 1];
-    page.drawImage(pngImage, {x: 0, y: 0, width: page.getWidth(), height: page.getHeight()});
+
+    // page.getWidth()/getHeight() always return the RAW, unrotated media box —
+    // they ignore the page's /Rotate flag. But every clone's on-screen position
+    // (s.x/s.y/s.rot) lives in p.svg/p.canvas pixel space, which pdf.js already
+    // sized using the page's *displayed* (rotated) orientation. Placing a crop
+    // straight at {x:minX, y:minY} would silently misalign it on any page that
+    // carries a /Rotate value — which is why redlines used to land shifted/
+    // "warped" on rotated sheets like these. Compensate by rotating+translating
+    // each crop back into raw page space before drawing, so it lines up once the
+    // viewer re-applies /Rotate.
+    const rotation = ((page.getRotation().angle % 360) + 360) % 360;
+    const rawW = page.getWidth();
+    const rawH = page.getHeight();
+    // Full-page display-space size, in points, matching how pdf.js oriented
+    // p.canvas for THIS rotation (swapped for 90/270, same as raw for 0/180).
+    const dispW = (rotation === 90 || rotation === 270) ? rawH : rawW;
+    const dispH = (rotation === 90 || rotation === 270) ? rawW : rawH;
+    const scale = dispW / p.canvas.width; // points per page-canvas pixel (uniform on both axes)
+
+    for (let idx = 0; idx < cloneEls.length; idx++){
+      const cloneEl = cloneEls[idx];
+      const c = Object.values(clones).find(cc => cc.g === cloneEl);
+      if (!c) continue;
+      const bbox = getClonePagePixelBBox(c);
+      if (!bbox) continue;
+
+      const rectPx = {
+        minX: Math.max(0, Math.floor(bbox.minX - CLONE_CROP_PAD)),
+        minY: Math.max(0, Math.floor(bbox.minY - CLONE_CROP_PAD)),
+        maxX: Math.min(p.canvas.width, Math.ceil(bbox.maxX + CLONE_CROP_PAD)),
+        maxY: Math.min(p.canvas.height, Math.ceil(bbox.maxY + CLONE_CROP_PAD)),
+      };
+      const wpx = rectPx.maxX - rectPx.minX, hpx = rectPx.maxY - rectPx.minY;
+      if (wpx <= 0 || hpx <= 0) continue;
+
+      const cropCanvas = await rasterizeSingleClone(p.svg, idx, rectPx);
+      const cropBytes = await (await fetch(cropCanvas.toDataURL('image/png'))).arrayBuffer();
+      const pngImage = await pdfDocOut.embedPng(cropBytes);
+
+      // Bottom-left corner of this crop, in display-space points (y-up, origin
+      // bottom-left of the displayed page) — pdf-lib's local image-space origin.
+      const xd0 = rectPx.minX * scale;
+      const yd0 = dispH - rectPx.maxY * scale;
+      const cwPts = wpx * scale, chPts = hpx * scale;
+
+      let drawOpts;
+      if (rotation === 90){
+        drawOpts = {x: rawW - yd0, y: xd0, width: cwPts, height: chPts, rotate: 90};
+      } else if (rotation === 180){
+        drawOpts = {x: rawW - xd0, y: rawH - yd0, width: cwPts, height: chPts, rotate: 180};
+      } else if (rotation === 270){
+        drawOpts = {x: yd0, y: rawH - xd0, width: cwPts, height: chPts, rotate: 270};
+      } else {
+        drawOpts = {x: xd0, y: yd0, width: cwPts, height: chPts, rotate: 0};
+      }
+      addImageStampAnnotation(pdfDocOut, page, pngImage, drawOpts.x, drawOpts.y, drawOpts.width, drawOpts.height, drawOpts.rotate);
+    }
   }
 
   const outBytes = await pdfDocOut.save();
