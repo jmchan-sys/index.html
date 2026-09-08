@@ -35,7 +35,7 @@
   .tool-with-size{position:relative; display:inline-flex;}
   .tool-with-size select{position:absolute; top:calc(100% + 6px); left:0; z-index:6; box-shadow:0 4px 12px rgba(0,0,0,.18);}
   .spacer{flex:1;}
-  .status{font-size:12px; color:var(--ink-soft); padding:0 24px 8px; min-height:16px;}
+  .status{font-size:12px; color:var(--ink-soft); padding:0 24px 8px; min-height:16px; display:none;}
   .hint{font-size:12px; color:var(--ink-soft); padding:0 24px 12px;}
   main{padding:24px;}
   .stage{position:relative; max-width:1800px; margin:0 auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden;}
@@ -51,6 +51,7 @@
   .x-cursor-preview{display:none; position:fixed; top:0; left:0; pointer-events:none; z-index:9999; filter:drop-shadow(0 1px 2px rgba(0,0,0,0.5));}
   .x-armed #pagesContainer{cursor:none;}
   .redline-armed #pagesContainer, .redline-armed svg.page-overlay{cursor:crosshair;}
+  .line-armed #pagesContainer, .line-armed svg.page-overlay{cursor:crosshair;}
   .linetag-edit-input{display:none; position:fixed; top:0; left:0; z-index:10000; box-sizing:border-box;
     background:#fff; color:#ff0000; border:2px solid #ff0000; border-radius:0; outline:none;
     font-family:Georgia, 'Times New Roman', serif; text-align:center; padding:0;}
@@ -112,6 +113,13 @@
   .toolbtn{font-size:12px; padding:6px 10px; border-radius:6px; border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer;}
   .toolbtn.active{background:var(--blue); border-color:var(--blue); color:#0a0e17;}
   .modal-actions{display:flex; justify-content:flex-end; gap:8px;}
+
+  .cursor-tooltip{position:fixed; top:0; left:0; z-index:10001; pointer-events:none;
+    background:#12100c; color:#f5f0e8; border:1px solid var(--line); border-radius:6px;
+    padding:6px 10px; font-size:12px; line-height:1.35; max-width:260px;
+    box-shadow:0 4px 14px rgba(0,0,0,.35); opacity:0; visibility:hidden;
+    transition:opacity .1s ease; white-space:normal;}
+  .cursor-tooltip.visible{opacity:1; visibility:visible;}
 </style>
 </head>
 <body>
@@ -140,15 +148,42 @@
     <button id="zoomReset">Reset</button>
   </span>
   <button id="clearClonesBtn" disabled>Remove PDF</button>
-  <button id="addRedlineBtn" disabled><svg class="btn-icon" width="15" height="15" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+  <button id="addRedlineBtn" disabled data-tip="Hold and drag on the page to capture an image and make it red"><svg class="btn-icon" width="15" height="15" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
       <rect x="2.5" y="2.5" width="11" height="11" rx="1.2" fill="none" stroke="#ff9640" stroke-width="1.3" stroke-dasharray="2.1 2"/>
       <rect x="0.5" y="0.5" width="3" height="3" fill="#ff9640"/>
       <rect x="12.5" y="0.5" width="3" height="3" fill="#ff9640"/>
       <rect x="0.5" y="12.5" width="3" height="3" fill="#ff9640"/>
       <rect x="12.5" y="12.5" width="3" height="3" fill="#ff9640"/>
-    </svg>Add Redline</button>
+    </svg>Redline Capture</button>
   <span class="tool-with-size">
-    <button id="addXBtn" disabled><svg class="btn-icon" width="14" height="14" viewBox="-10 -10 20 20" xmlns="http://www.w3.org/2000/svg">
+    <button id="addLineTagBtn" disabled data-tip="Click on the page to place a measurement"><svg class="btn-icon" width="24" height="10" viewBox="-30 -10 60 20" xmlns="http://www.w3.org/2000/svg">
+        <line x1="-28" y1="0" x2="-9" y2="0" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
+        <line x1="9" y1="0" x2="28" y2="0" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
+        <line x1="-31" y1="6" x2="-25" y2="-6" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
+        <line x1="25" y1="6" x2="31" y2="-6" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
+        <rect x="-9" y="-6" width="18" height="12" fill="none" stroke="#ff5c3d" stroke-width="2"/>
+      </svg>Measurement</button>
+    <select id="lineTagSizeInput" title="Measurement size" style="display:none; font-size:13px; padding:5px 6px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--ink);">
+      <option value="12">Tiny (12px)</option>
+      <option value="20" selected>Small (20px)</option>
+      <option value="32">Medium (32px)</option>
+      <option value="48">Large (48px)</option>
+      <option value="72">X-Large (72px)</option>
+    </select>
+  </span>
+  <span class="tool-with-size">
+    <button id="addLineBtn" disabled data-tip="Click and drag, then release to draw a line<br>— or click once, then click again to finish it."><svg class="btn-icon" width="24" height="10" viewBox="-30 -6 60 12" xmlns="http://www.w3.org/2000/svg">
+        <line x1="-26" y1="0" x2="26" y2="0" stroke="#ff5c3d" stroke-width="3" stroke-linecap="round"/>
+      </svg>Line</button>
+    <select id="lineSizeInput" title="Line thickness" style="display:none; font-size:13px; padding:5px 6px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--ink);">
+      <option value="2">Thin (2px)</option>
+      <option value="4" selected>Medium (4px)</option>
+      <option value="6">Thick (6px)</option>
+      <option value="10">X-Thick (10px)</option>
+    </select>
+  </span>
+  <span class="tool-with-size">
+    <button id="addXBtn" disabled data-tip="Click on the page to place an X<br>— keeps adding until you turn off &quot;Add X&quot; (press Esc or right-click)."><svg class="btn-icon" width="14" height="14" viewBox="-10 -10 20 20" xmlns="http://www.w3.org/2000/svg">
         <line x1="-8" y1="-8" x2="8" y2="8" stroke="#ff5c3d" stroke-width="2.6" stroke-linecap="round"/>
         <line x1="-8" y1="8" x2="8" y2="-8" stroke="#ff5c3d" stroke-width="2.6" stroke-linecap="round"/>
       </svg>Add X</button>
@@ -159,22 +194,6 @@
       <option value="48">Large (48px)</option>
       <option value="72">X-Large (72px)</option>
       <option value="100">Huge (100px)</option>
-    </select>
-  </span>
-  <span class="tool-with-size">
-    <button id="addLineTagBtn" disabled><svg class="btn-icon" width="24" height="10" viewBox="-30 -10 60 20" xmlns="http://www.w3.org/2000/svg">
-        <line x1="-28" y1="0" x2="-9" y2="0" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
-        <line x1="9" y1="0" x2="28" y2="0" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
-        <line x1="-31" y1="6" x2="-25" y2="-6" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
-        <line x1="25" y1="6" x2="31" y2="-6" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
-        <rect x="-9" y="-6" width="18" height="12" fill="none" stroke="#ff5c3d" stroke-width="2"/>
-      </svg>Add Measurement</button>
-    <select id="lineTagSizeInput" title="Measurement size" style="display:none; font-size:13px; padding:5px 6px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--ink);">
-      <option value="12">Tiny (12px)</option>
-      <option value="20" selected>Small (20px)</option>
-      <option value="32">Medium (32px)</option>
-      <option value="48">Large (48px)</option>
-      <option value="72">X-Large (72px)</option>
     </select>
   </span>
   <div class="spacer"></div>
@@ -193,8 +212,8 @@
 
 <div class="modal-backdrop" id="editBackdrop">
   <div class="modal">
-    <h2>Clean up this copy</h2>
-    <p class="sub">Erase the parts you don't want. Switch to Restore to bring erased pixels back, use Fill to click-fill an enclosed area white, or flip the copy horizontally/vertically.</p>
+    <h2>Editing Image</h2>
+    <p class="sub">Erase the parts you don't want. Switch to Restore to bring erased pixels back, use Fill to click-fill an enclosed area white, flip the copy horizontally/vertically, or saturate any colored ink to match the redline color.</p>
     <div class="modal-canvas-wrap" id="editCanvasWrap">
       <canvas id="editCanvas"></canvas>
       <div class="brush-cursor" id="brushCursor"></div>
@@ -210,11 +229,14 @@
         <input type="range" id="brushSize" min="2" max="70" value="14">
       </div>
       <div class="group">
-        <button class="toolbtn" id="flipHBtn">Flip ↔</button>
-        <button class="toolbtn" id="flipVBtn">Flip ↕</button>
+        <button class="toolbtn" id="flipHBtn" data-tip="Flip this copy left-to-right (mirror horizontally)">Flip ↔</button>
+        <button class="toolbtn" id="flipVBtn" data-tip="Flip this copy top-to-bottom (mirror vertically)">Flip ↕</button>
       </div>
       <div class="group">
-        <button class="toolbtn" id="undoBtn">Undo</button>
+        <button class="toolbtn" id="saturateColorBtn" data-tip="Recolor all ink to match the redline color — black/gray lines and colored ink (blue, orange, etc.) are mapped to two distinguishable shades">Saturate Color</button>
+      </div>
+      <div class="group">
+        <button class="toolbtn" id="undoBtn" data-tip="Undo the last change made in this editor (up to 50 steps)">Undo</button>
         <button class="toolbtn" id="resetEditBtn">Reset to original</button>
       </div>
     </div>
@@ -230,15 +252,11 @@
   <line x1="-8" y1="8" x2="8" y2="-8" stroke="#ff0000" stroke-width="2.2" stroke-linecap="round"/>
 </svg>
 
-<svg id="lineTagCursorPreview" class="x-cursor-preview" viewBox="-30 -10 60 20" width="60" height="20">
-  <line x1="-28" y1="0" x2="-9" y2="0" stroke="#ff0000" stroke-width="1.8" stroke-linecap="round"/>
-  <line x1="9" y1="0" x2="28" y2="0" stroke="#ff0000" stroke-width="1.8" stroke-linecap="round"/>
-  <line x1="-31" y1="6" x2="-25" y2="-6" stroke="#ff0000" stroke-width="1.8" stroke-linecap="round"/>
-  <line x1="25" y1="6" x2="31" y2="-6" stroke="#ff0000" stroke-width="1.8" stroke-linecap="round"/>
-  <rect x="-9" y="-6" width="18" height="12" fill="#fff" stroke="#ff0000" stroke-width="1.8"/>
-</svg>
 
 <input type="text" id="lineTagEditInput" class="linetag-edit-input" autocomplete="off">
+
+<div class="cursor-tooltip" id="cursorTooltip"></div>
+
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
@@ -248,8 +266,9 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs
 const svgNS = 'http://www.w3.org/2000/svg';
 const MAX_DIM = 3000;                 // plain image uploads
 const PDF_TARGET_LONG_EDGE = 6000;    // PDFs render toward this resolution — high enough to stay crisp like Adobe even when zoomed in
-const PLAN_KEYWORDS = /ANTENNA\s+CONFIGURATION|EQUIPMENT\s+CONFIGURATION|ANTENNA\s+PLAN|EQUIPMENT\s+LAYOUT|ANTENNA\s+MOUNT/i;
-const RED_RGB = [200, 52, 44];
+const RED_RGB = [200, 52, 44];      // default redline color, used automatically by "Add Redline"
+const MATCH_COLOR_BLACK = [255, 0, 40];  // "Saturate Color" tool: bright/neon red for black/gray ink
+const MATCH_COLOR_OTHER = [255, 150, 140]; // "Saturate Color" tool: light red for anything with real color
 const BG_THRESHOLD = 248;
 const FADE_LOW = 205;
 const SUPERSAMPLE = 1;
@@ -263,6 +282,7 @@ const clearClonesBtn = document.getElementById('clearClonesBtn');
 const addRedlineBtn = document.getElementById('addRedlineBtn');
 const addXBtn = document.getElementById('addXBtn');
 const addLineTagBtn = document.getElementById('addLineTagBtn');
+const addLineBtn = document.getElementById('addLineBtn');
 const exportBtn = document.getElementById('exportBtn');
 const pageCtl = document.getElementById('pageCtl');
 const pageSelect = document.getElementById('pageSelect');
@@ -310,6 +330,7 @@ function snapshotClones(){
         entry.dataUrl = c.image.getAttribute('href');
         entry.nativeW = c.nativeW;
         entry.nativeH = c.nativeH;
+        entry.trueColorDataUrl = c.trueColorDataUrl || null;
       }
       snap.push(entry);
     }
@@ -338,10 +359,15 @@ function restoreClones(snap){
         clones[newId].s = {...entry.s};
         layoutLineTag(newId);
         applyTransform(newId);
+      } else if (entry.type === 'line'){
+        newId = createStraightLine(svgEl, entry.s.x, entry.s.y, entry.s.thickness);
+        clones[newId].s = {...entry.s};
+        layoutStraightLine(newId);
+        applyTransform(newId);
       } else {
         const {x, y, w, h, rot} = entry.s;
         newId = createCloneFromResult(
-          {sx: Math.round(x - w / 2), sy: Math.round(y - h / 2), cw: w, ch: h, nw: entry.nativeW, nh: entry.nativeH, dataUrl: entry.dataUrl},
+          {sx: Math.round(x - w / 2), sy: Math.round(y - h / 2), cw: w, ch: h, nw: entry.nativeW, nh: entry.nativeH, dataUrl: entry.dataUrl, trueDataUrl: entry.trueColorDataUrl},
           rot || 0, svgEl
         );
         if (entry.locked) toggleLock(newId);
@@ -371,6 +397,7 @@ function enableControls(){
   addRedlineBtn.disabled = false;
   addXBtn.disabled = false;
   addLineTagBtn.disabled = false;
+  addLineBtn.disabled = false;
   exportBtn.disabled = false;
   exportBtn.textContent = isPdf ? 'Download redlined PDF' : 'Download marked-up image';
 }
@@ -448,6 +475,7 @@ function handleFile(file){
   if (xArmed) disarmXTool();
   if (ltArmed) disarmLineTagTool();
   if (rlArmed) disarmRedlineTool();
+  if (lnArmed) disarmLineTool();
   currentFile = file;
   if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)){
     loadPdf(file);
@@ -493,7 +521,6 @@ function loadImage(file){
 
 function loadPdf(file){
   isPdf = true;
-  setStatus('Reading PDF and looking for the plan sheet…');
   file.arrayBuffer().then(buf => {
     return pdfjsLib.getDocument({data: new Uint8Array(buf)}).promise;
   }).then(pdf => {
@@ -504,14 +531,7 @@ function loadPdf(file){
     populatePageSelect(numPages);
     pageCtl.style.display = numPages > 1 ? 'inline-flex' : 'none';
     scrollModeSelect.style.display = numPages > 1 ? '' : 'none';
-    return findPlanPage(pdf);
-  }).then(pageNum => {
-    currentPage = pageNum || 1;
-    if (pageNum){
-      setStatus(`Auto-selected page ${pageNum} — looks like the equipment / antenna plan. Use ‹ ›, the dropdown, or "Fit to Width Scrolling" to browse.`);
-    } else {
-      setStatus(`Couldn't identify the plan sheet automatically — showing page 1. Use ‹ ›, the dropdown, or "Fit to Width Scrolling" to browse.`);
-    }
+    currentPage = 1;
     ensurePageRendered(currentPage).then(() => {
       showOnlyPage(currentPage);
       pageSelect.value = currentPage;
@@ -535,16 +555,6 @@ function populatePageSelect(n){
   }
 }
 
-async function findPlanPage(pdf){
-  const limit = Math.min(pdf.numPages, 60);
-  for (let n = 1; n <= limit; n++){
-    const page = await pdf.getPage(n);
-    const content = await page.getTextContent();
-    const text = content.items.map(i => i.str).join(' ');
-    if (PLAN_KEYWORDS.test(text)) return n;
-  }
-  return null;
-}
 
 // Renders a page's canvas+overlay at a fixed high-resolution target the first time it's needed.
 function ensurePageRendered(n){
@@ -756,8 +766,9 @@ function toSvgPoint(e, svgEl){
 // ---------- press-and-hold crop placement (freeform, delegated across all pages) ----------
 
 const MIN_CROP = 10;
+const CLICK_MOVE_THRESHOLD = 5; // screen px below which a press+release counts as "just a click" — shared by redline capture and line placement's click-then-click mode
 
-let placing = null; // {rectEl, svgEl, canvasEl, x0, y0, x1, y1, pointerId}
+let placing = null; // {rectEl, svgEl, canvasEl, x0, y0, x1, y1, pointerId, downClientX, downClientY, waitingForSecondClick}
 let active = null;  // {id, mode, svgEl, ...}
 let pendingDrag = null; // {id, svgEl, offX, offY, startClientX, startClientY, pointerId, timerId} — a press on a clone that hasn't been held/moved long enough to count as a grab yet
 const DRAG_THRESHOLD = 4; // screen px of movement that immediately counts as a grab, even before the hold delay
@@ -769,7 +780,7 @@ const HOLD_DELAY = 180; // ms — holding this long without releasing also count
 // happens to be over an existing pasted image's area would instead start dragging that
 // image, because the specific element's own listener fires first and stops propagation.
 scrollArea.addEventListener('pointerdown', e => {
-  if (!xArmed && !ltArmed) return;
+  if (!xArmed) return;
   const svgEl = e.target.closest('svg.page-overlay');
   if (!svgEl) return;
   if (e.button !== undefined && e.button !== 0) return;
@@ -778,17 +789,10 @@ scrollArea.addEventListener('pointerdown', e => {
   const p = toSvgPoint(e, svgEl);
   const ctm = svgEl.getScreenCTM();
   const scale = ctm ? ctm.a : 1; // screen px per 1 SVG unit (uniform, no rotation on the page overlay)
-  if (xArmed){
-    const size = xPreviewScreenSize / (scale || 1);
-    const id = createXMark(svgEl, p.x, p.y, size);
-    selectClone(id);
-    flashStatus('X placed — click to add another, or turn off "Add X" when done.');
-  } else if (ltArmed){
-    const size = ltPreviewScreenSize / (scale || 1);
-    const id = createLineTag(svgEl, p.x, p.y, size);
-    selectClone(id);
-    flashStatus('Measurement placed — double-click it to edit the text, drag an end to stretch it, drag the top handle to rotate, or click to add another.');
-  }
+  const size = xPreviewScreenSize / (scale || 1);
+  const id = createXMark(svgEl, p.x, p.y, size);
+  selectClone(id);
+  flashStatus('X placed — click to add another, or turn off "Add X" when done.');
 }, true);
 
 pagesContainer.addEventListener('pointerdown', e => {
@@ -798,18 +802,52 @@ pagesContainer.addEventListener('pointerdown', e => {
   if (e.button !== undefined && e.button !== 0) return;
   if (!scrollArea.classList.contains('active')) return;
   deselectAll();
-  if (!rlArmed) return; // hold+drag capture only starts once "Add Redline" is armed
-  const pageNum = parseInt(svgEl.dataset.page, 10);
-  const canvasEl = pagesData[pageNum].canvas;
-  const p = toSvgPoint(e, svgEl);
-  const rectEl = document.createElementNS(svgNS, 'rect');
-  rectEl.setAttribute('class', 'placing-rect');
-  svgEl.appendChild(rectEl);
-  placing = {rectEl, svgEl, canvasEl, x0: p.x, y0: p.y, x1: p.x, y1: p.y, pointerId: e.pointerId};
-  svgEl.classList.add('placing');
-  updatePlacingRect();
-  svgEl.setPointerCapture(e.pointerId);
-  e.preventDefault();
+  if (rlArmed){
+    if (!placing){
+      const pageNum = parseInt(svgEl.dataset.page, 10);
+      const canvasEl = pagesData[pageNum].canvas;
+      const p = toSvgPoint(e, svgEl);
+      const rectEl = document.createElementNS(svgNS, 'rect');
+      rectEl.setAttribute('class', 'placing-rect');
+      svgEl.appendChild(rectEl);
+      placing = {
+        rectEl, svgEl, canvasEl, x0: p.x, y0: p.y, x1: p.x, y1: p.y, pointerId: e.pointerId,
+        downClientX: e.clientX, downClientY: e.clientY, waitingForSecondClick: false
+      };
+      svgEl.classList.add('placing');
+      updatePlacingRect();
+      svgEl.setPointerCapture(e.pointerId);
+    } else if (placing.waitingForSecondClick){
+      // The second click of a click-then-click capture: just re-capture the pointer
+      // for this press so its matching pointerup (below) finalizes the crop — the
+      // rectangle already tracks the cursor via pointermove, no new state needed.
+      placing.pointerId = e.pointerId;
+      svgEl.setPointerCapture(e.pointerId);
+    }
+    e.preventDefault();
+  } else if (ltArmed){
+    if (!ltPlacing){
+      startMeasurementPlacement(svgEl, e);
+    } else if (ltPlacing.waitingForSecondClick){
+      // The second click of a click-then-click measurement: just re-capture the
+      // pointer for this press so its matching pointerup (below) finalizes it — the
+      // preview already tracks the cursor via pointermove, no new state needed.
+      ltPlacing.pointerId = e.pointerId;
+      svgEl.setPointerCapture(e.pointerId);
+    }
+    e.preventDefault();
+  } else if (lnArmed){
+    if (!lnPlacing){
+      startLinePlacement(svgEl, e);
+    } else if (lnPlacing.waitingForSecondClick){
+      // The second click of a click-then-click line: just re-capture the pointer
+      // for this press so its matching pointerup (below) finalizes the line —
+      // no new preview needed, the first one is still on screen.
+      lnPlacing.pointerId = e.pointerId;
+      svgEl.setPointerCapture(e.pointerId);
+    }
+    e.preventDefault();
+  }
 });
 
 function updatePlacingRect(){
@@ -818,6 +856,203 @@ function updatePlacingRect(){
   const w = Math.abs(x1 - x0), h = Math.abs(y1 - y0);
   rectEl.setAttribute('x', x); rectEl.setAttribute('y', y);
   rectEl.setAttribute('width', w); rectEl.setAttribute('height', h);
+}
+
+// ---------- "Add Line" two-point placement (click-drag-release OR click, then
+// click again) — see the armLineTool()/disarmLineTool() comment above for the
+// overall gesture design. ----------
+let lnPlacing = null; // {svgEl, thickness, start, previewLine, downClientX, downClientY, waitingForSecondClick, lastEnd}
+const LINE_CLICK_MOVE_THRESHOLD = 5; // screen px — below this, a press+release counts as "just a click"
+const LINE_SNAP_DEG = 5; // degrees from horizontal/vertical/45° that triggers the straight-snap
+
+function startLinePlacement(svgEl, e){
+  const p = toSvgPoint(e, svgEl);
+  const ctm = svgEl.getScreenCTM();
+  const scale = ctm ? ctm.a : 1;
+  const thickness = lnPreviewScreenThickness / (scale || 1);
+
+  const previewLine = document.createElementNS(svgNS, 'line');
+  previewLine.setAttribute('x1', p.x); previewLine.setAttribute('y1', p.y);
+  previewLine.setAttribute('x2', p.x); previewLine.setAttribute('y2', p.y);
+  previewLine.setAttribute('stroke', X_STROKE_COLOR);
+  previewLine.setAttribute('stroke-width', thickness);
+  previewLine.setAttribute('stroke-linecap', 'round');
+  previewLine.style.pointerEvents = 'none';
+
+  svgEl.appendChild(previewLine);
+
+  lnPlacing = {
+    svgEl, thickness,
+    start: {x: p.x, y: p.y},
+    lastEnd: {x: p.x, y: p.y},
+    previewLine,
+    downClientX: e.clientX, downClientY: e.clientY,
+    waitingForSecondClick: false,
+    pointerId: e.pointerId
+  };
+  svgEl.setPointerCapture(e.pointerId);
+}
+
+window.addEventListener('pointermove', e => {
+  if (!lnPlacing) return;
+  const {svgEl, start} = lnPlacing;
+  const p = toSvgPoint(e, svgEl);
+  let ex = p.x, ey = p.y;
+  const dx = ex - start.x, dy = ey - start.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist > 0){
+    const rot = Math.atan2(dy, dx) * 180 / Math.PI;
+    const nearest45 = Math.round(rot / 45) * 45;
+    if (Math.abs(rot - nearest45) <= LINE_SNAP_DEG){
+      const rad = nearest45 * Math.PI / 180;
+      const proj = dx * Math.cos(rad) + dy * Math.sin(rad);
+      ex = start.x + Math.cos(rad) * proj;
+      ey = start.y + Math.sin(rad) * proj;
+    }
+  }
+  lnPlacing.previewLine.setAttribute('x2', ex);
+  lnPlacing.previewLine.setAttribute('y2', ey);
+  lnPlacing.lastEnd = {x: ex, y: ey};
+});
+
+window.addEventListener('pointerup', e => {
+  if (!lnPlacing) return;
+  if (e.button !== undefined && e.button !== 0) return;
+  if (!lnPlacing.waitingForSecondClick){
+    const dist = Math.hypot(e.clientX - lnPlacing.downClientX, e.clientY - lnPlacing.downClientY);
+    if (dist <= LINE_CLICK_MOVE_THRESHOLD){
+      // Just a click, not a drag — first point is set; leave the preview up and
+      // wait for a second click to finish the line (handled by the pagesContainer
+      // pointerdown handler above, which re-captures the pointer for that press).
+      lnPlacing.waitingForSecondClick = true;
+      return;
+    }
+  }
+  finalizeLinePlacement();
+});
+
+function finalizeLinePlacement(){
+  const {svgEl, start, thickness, previewLine, lastEnd} = lnPlacing;
+  previewLine.remove();
+  const end = lastEnd || start;
+  const len = Math.hypot(end.x - start.x, end.y - start.y);
+  lnPlacing = null;
+  if (len < 8) return; // accidental near-zero-length click — discard, stay armed to try again
+
+  const cx = (start.x + end.x) / 2, cy = (start.y + end.y) / 2;
+  const rot = Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI;
+  const id = createStraightLine(svgEl, cx, cy, thickness);
+  clones[id].s.len = len;
+  clones[id].s.rot = rot;
+  layoutStraightLine(id);
+  applyTransform(id);
+  selectClone(id);
+  // Stays armed — like "Add X", keeps adding until Esc, right-click, or the button is pressed again.
+}
+
+// Wipes any in-progress line placement without creating a clone — called when the
+// tool is turned off or another tool is armed mid-gesture.
+function cancelLinePlacement(){
+  if (!lnPlacing) return;
+  lnPlacing.previewLine.remove();
+  lnPlacing = null;
+}
+
+// ---------- "Measurement" two-point placement (click-drag-release OR click, then
+// click again) — same gesture as the Line tool above, but freeform (no straight-snap,
+// since a measurement leader is dragged/rotated freely after placement too). ----------
+let ltPlacing = null; // {svgEl, size, start, previewLine, previewSlash, downClientX, downClientY, waitingForSecondClick, lastEnd}
+
+function startMeasurementPlacement(svgEl, e){
+  const p = toSvgPoint(e, svgEl);
+  const ctm = svgEl.getScreenCTM();
+  const scale = ctm ? ctm.a : 1;
+  const size = ltPreviewScreenSize / (scale || 1);
+  const strokeW = Math.max(1.4, size / 10);
+
+  // Diagonal tick, matching the slash marks on the finished measurement's own
+  // endpoints (see layoutLineTag()'s leftSlash/rightSlash), rather than a plain dot.
+  const slashHalfDX = size * 0.28, slashHalfDY = size * 0.62;
+  const previewSlash = document.createElementNS(svgNS, 'line');
+  previewSlash.setAttribute('x1', p.x - slashHalfDX); previewSlash.setAttribute('y1', p.y + slashHalfDY);
+  previewSlash.setAttribute('x2', p.x + slashHalfDX); previewSlash.setAttribute('y2', p.y - slashHalfDY);
+  previewSlash.setAttribute('stroke', X_STROKE_COLOR);
+  previewSlash.setAttribute('stroke-width', strokeW);
+  previewSlash.setAttribute('stroke-linecap', 'round');
+  previewSlash.style.pointerEvents = 'none'; // never intercept the click that should hit svgEl itself
+
+  const previewLine = document.createElementNS(svgNS, 'line');
+  previewLine.setAttribute('x1', p.x); previewLine.setAttribute('y1', p.y);
+  previewLine.setAttribute('x2', p.x); previewLine.setAttribute('y2', p.y);
+  previewLine.setAttribute('stroke', X_STROKE_COLOR);
+  previewLine.setAttribute('stroke-width', strokeW);
+  previewLine.setAttribute('stroke-linecap', 'round');
+  previewLine.style.pointerEvents = 'none';
+
+  svgEl.appendChild(previewLine);
+  svgEl.appendChild(previewSlash);
+
+  ltPlacing = {
+    svgEl, size,
+    start: {x: p.x, y: p.y},
+    lastEnd: {x: p.x, y: p.y},
+    previewLine, previewSlash,
+    downClientX: e.clientX, downClientY: e.clientY,
+    waitingForSecondClick: false,
+    pointerId: e.pointerId
+  };
+  svgEl.setPointerCapture(e.pointerId);
+}
+
+window.addEventListener('pointermove', e => {
+  if (!ltPlacing) return;
+  const p = toSvgPoint(e, ltPlacing.svgEl);
+  ltPlacing.previewLine.setAttribute('x2', p.x);
+  ltPlacing.previewLine.setAttribute('y2', p.y);
+  ltPlacing.lastEnd = {x: p.x, y: p.y};
+});
+
+window.addEventListener('pointerup', e => {
+  if (!ltPlacing) return;
+  if (e.button !== undefined && e.button !== 0) return;
+  if (!ltPlacing.waitingForSecondClick){
+    const dist = Math.hypot(e.clientX - ltPlacing.downClientX, e.clientY - ltPlacing.downClientY);
+    if (dist <= CLICK_MOVE_THRESHOLD){
+      // Just a click, not a drag — first point is set; leave the preview up and
+      // wait for a second click to finish it (handled by the pagesContainer
+      // pointerdown handler above, which re-captures the pointer for that press).
+      ltPlacing.waitingForSecondClick = true;
+      return;
+    }
+  }
+  finalizeMeasurementPlacement();
+});
+
+function finalizeMeasurementPlacement(){
+  const {svgEl, start, size, previewLine, previewSlash, lastEnd} = ltPlacing;
+  previewLine.remove(); previewSlash.remove();
+  const end = lastEnd || start;
+  const len = Math.hypot(end.x - start.x, end.y - start.y);
+  ltPlacing = null;
+
+  const cx = (start.x + end.x) / 2, cy = (start.y + end.y) / 2;
+  const rot = len < 8 ? 0 : Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI;
+  const id = createLineTag(svgEl, cx, cy, size);
+  clones[id].s.len = len; // layoutLineTag() clamps this up to the box's minimum length if too short
+  clones[id].s.rot = rot;
+  layoutLineTag(id);
+  applyTransform(id);
+  selectClone(id);
+  // Stays armed — like "Add X", keeps adding until Esc, right-click, or the button is pressed again.
+}
+
+// Wipes any in-progress measurement placement without creating a clone — called
+// when the tool is turned off or another tool is armed mid-gesture.
+function cancelMeasurementPlacement(){
+  if (!ltPlacing) return;
+  ltPlacing.previewLine.remove();
+  ltPlacing.previewSlash.remove();
+  ltPlacing = null;
 }
 
 // Turns a pending press into an actual grab: selects the clone and hands off to the
@@ -854,6 +1089,16 @@ window.addEventListener('pointermove', e => {
 
 window.addEventListener('pointerup', e => {
   if (placing && e.pointerId === placing.pointerId){
+    if (!placing.waitingForSecondClick){
+      const dist = Math.hypot(e.clientX - placing.downClientX, e.clientY - placing.downClientY);
+      if (dist <= CLICK_MOVE_THRESHOLD){
+        // Just a click, not a drag — first corner is set; leave the rectangle up and
+        // wait for a second click to finish it (the pagesContainer pointerdown handler
+        // above re-captures the pointer for that press).
+        placing.waitingForSecondClick = true;
+        return;
+      }
+    }
     finalizePlacement();
     return;
   }
@@ -890,8 +1135,17 @@ function finalizePlacement(){
   if (result){
     const newId = createCloneFromResult(result, 0, svgEl);
     selectClone(newId);
-    if (rlArmed) flashStatus('Redline captured — hold and drag to add another, or turn off "Add Redline" when done.');
+    if (rlArmed) disarmRedlineTool(); // one capture per arming — no more "keeps adding until turned off"
   }
+}
+
+// Wipes any in-progress click-then-click redline capture without cropping anything —
+// called when the tool is turned off (or another tool armed) mid-gesture.
+function cancelPlacement(){
+  if (!placing) return;
+  placing.rectEl.remove();
+  placing.svgEl.classList.remove('placing');
+  placing = null;
 }
 
 // Crops a plain rectangle and strips the near-white background, recoloring ink red.
@@ -914,22 +1168,39 @@ function cropAndProcess(x, y, w, h, canvasEl){
 
   const imgData = tctx.getImageData(0, 0, nw, nh);
   const d = imgData.data;
+
+  // Second canvas: same alpha (background stripped/faded exactly like the
+  // redlined version), but keeps the real sampled ink color instead of
+  // forcing everything to RED_RGB. This is what lets the editor's "Match
+  // Redline Color" tool later tell black/gray line art apart from colored
+  // ink (blue callouts, orange/tan equipment, etc.) using genuine hues —
+  // once a capture is recolored red below, that information is gone for good.
+  const trueTemp = document.createElement('canvas');
+  trueTemp.width = nw; trueTemp.height = nh;
+  const tctx2 = trueTemp.getContext('2d');
+  const trueData = tctx2.createImageData(nw, nh);
+  const td = trueData.data;
+
   for (let i = 0; i < d.length; i += 4){
-    const b = (d[i] + d[i+1] + d[i+2]) / 3;
+    const origR = d[i], origG = d[i+1], origB = d[i+2];
+    const b = (origR + origG + origB) / 3;
     let alpha;
     if (b >= BG_THRESHOLD) alpha = 0;
     else if (b >= FADE_LOW) alpha = Math.round(255 * (BG_THRESHOLD - b) / (BG_THRESHOLD - FADE_LOW));
     else alpha = 255;
+
+    td[i] = origR; td[i+1] = origG; td[i+2] = origB; td[i+3] = alpha;
     d[i] = RED_RGB[0]; d[i+1] = RED_RGB[1]; d[i+2] = RED_RGB[2]; d[i+3] = alpha;
   }
   tctx.putImageData(imgData, 0, 0);
+  tctx2.putImageData(trueData, 0, 0);
 
-  return {sx, sy, cw, ch, nw, nh, dataUrl: temp.toDataURL('image/png')};
+  return {sx, sy, cw, ch, nw, nh, dataUrl: temp.toDataURL('image/png'), trueDataUrl: trueTemp.toDataURL('image/png')};
 }
 
 function createCloneFromResult(result, rot, svgEl){
   pushUndo();
-  const {sx, sy, cw, ch, dataUrl} = result;
+  const {sx, sy, cw, ch, dataUrl, trueDataUrl} = result;
   const nw = result.nw || cw, nh = result.nh || ch;
   const id = 'c' + (++cloneCount);
   const g = document.createElementNS(svgNS,'g');
@@ -1018,7 +1289,7 @@ function createCloneFromResult(result, rot, svgEl){
   svgEl.appendChild(g);
 
   const s = {x: sx + cw/2, y: sy + ch/2, w: cw, h: ch, rot: rot || 0};
-  clones[id] = {g, image, hit, handle, resizeHandle, locked: false, s, nativeW: nw, nativeH: nh, svgEl};
+  clones[id] = {g, image, hit, handle, resizeHandle, locked: false, s, nativeW: nw, nativeH: nh, svgEl, trueColorDataUrl: trueDataUrl || null};
   applyTransform(id);
 
   hit.addEventListener('pointerdown', e => { startDrag(id, e); });
@@ -1269,7 +1540,87 @@ function layoutLineTag(id){
   s.w = size; s.h = size; // keeps the generic resize-handle math (which reads/writes w & h) in sync with size
 }
 
-// Same resize contract as resizeClone(): the generic drag handler in
+// ---------- "Add Line" redline mark: a plain straight line, freely draggable at
+// either end (stretch + rotate, same mechanism as the measurement tool's endpoints),
+// with an angle-snap so it locks to exactly horizontal/vertical/45° when dragged near
+// one of those angles — mirroring the "hold Shift to constrain" feel of Adobe's line
+// tool, but automatic rather than requiring a modifier key. ----------
+function createStraightLine(svgEl, cx, cy, thickness){
+  pushUndo();
+  const id = 'sl' + (++cloneCount);
+  const g = document.createElementNS(svgNS,'g');
+  g.setAttribute('class','clone straight-line');
+
+  const line = document.createElementNS(svgNS,'line');
+  line.setAttribute('stroke', X_STROKE_COLOR);
+  line.setAttribute('stroke-linecap', 'round');
+
+  const hit = document.createElementNS(svgNS,'rect');
+  hit.setAttribute('class','hit');
+
+  const leftHandle = document.createElementNS(svgNS,'rect');
+  leftHandle.setAttribute('class','line-end-handle');
+  const rightHandle = document.createElementNS(svgNS,'rect');
+  rightHandle.setAttribute('class','line-end-handle');
+
+  const del = document.createElementNS(svgNS,'g');
+  del.setAttribute('class','del-btn');
+  const delCircle = document.createElementNS(svgNS,'circle');
+  delCircle.setAttribute('r',8);
+  const delX = document.createElementNS(svgNS,'text');
+  delX.setAttribute('text-anchor','middle'); delX.setAttribute('dominant-baseline','central');
+  delX.setAttribute('y',1);
+  delX.textContent = '×';
+  del.appendChild(delCircle); del.appendChild(delX);
+
+  g.appendChild(line); g.appendChild(hit); g.appendChild(leftHandle); g.appendChild(rightHandle); g.appendChild(del);
+  svgEl.appendChild(g);
+
+  const defaultLen = Math.max(60, thickness * 15);
+  // Reuses the same {x, y, len, rot} shape as the measurement tag's state (see
+  // lineTagEndpoints()) so the existing endpoint-drag machinery works unmodified.
+  const s = {x: cx, y: cy, len: defaultLen, thickness, rot: 0, w: defaultLen, h: thickness};
+  clones[id] = {g, line, hit, leftHandle, rightHandle, locked: false, s, type: 'line', svgEl};
+  layoutStraightLine(id);
+  applyTransform(id);
+
+  hit.addEventListener('pointerdown', e => { startDrag(id, e); });
+  leftHandle.addEventListener('pointerdown', e => startLineEnd(id, 'left', e));
+  rightHandle.addEventListener('pointerdown', e => startLineEnd(id, 'right', e));
+  del.addEventListener('pointerdown', e => e.stopPropagation());
+  del.addEventListener('click', e => { e.stopPropagation(); removeClone(id); });
+
+  return id;
+}
+
+// Rebuilds the line's geometry from clones[id].s (length, thickness). Called after
+// creation and after every endpoint drag.
+function layoutStraightLine(id){
+  const c = clones[id];
+  const s = c.s;
+  const half = s.len / 2;
+  const strokeW = s.thickness;
+
+  c.line.setAttribute('x1', -half); c.line.setAttribute('y1', 0);
+  c.line.setAttribute('x2', half); c.line.setAttribute('y2', 0);
+  c.line.setAttribute('stroke-width', strokeW);
+
+  const hitPad = Math.max(10, strokeW * 1.5);
+  c.hit.setAttribute('x', -half - hitPad / 2); c.hit.setAttribute('y', -hitPad);
+  c.hit.setAttribute('width', s.len + hitPad); c.hit.setAttribute('height', hitPad * 2);
+
+  const handleSize = Math.max(8, strokeW * 2 + 6);
+  c.leftHandle.setAttribute('x', -half - handleSize / 2); c.leftHandle.setAttribute('y', -handleSize / 2);
+  c.leftHandle.setAttribute('width', handleSize); c.leftHandle.setAttribute('height', handleSize);
+  c.rightHandle.setAttribute('x', half - handleSize / 2); c.rightHandle.setAttribute('y', -handleSize / 2);
+  c.rightHandle.setAttribute('width', handleSize); c.rightHandle.setAttribute('height', handleSize);
+
+  c.g.querySelector('.del-btn').setAttribute('transform', `translate(${half + hitPad},${-hitPad}) scale(1.2)`);
+
+  s.w = s.len; s.h = strokeW; // generic bookkeeping only, unused elsewhere for this type
+}
+
+
 // handleCloneDragMove already wrote a new s.w/s.h from the corner-handle drag distance;
 // here that becomes the new overall size (text, stroke, slash scale) — the line's
 // length (s.len) is left alone, only growing automatically if the bigger text no
@@ -1401,14 +1752,15 @@ function armRedlineTool(){
   rlArmed = true;
   if (xArmed) disarmXTool();
   if (ltArmed) disarmLineTagTool();
+  if (lnArmed) disarmLineTool();
   addRedlineBtn.classList.add('active');
   scrollArea.classList.add('redline-armed');
-  setStatus('Hold and drag on the page to capture a redline — keeps arming until you turn off "Add Redline" (or press Esc).');
 }
 function disarmRedlineTool(){
   rlArmed = false;
   addRedlineBtn.classList.remove('active');
   scrollArea.classList.remove('redline-armed');
+  cancelPlacement();
   setStatus('');
 }
 addRedlineBtn.addEventListener('click', () => {
@@ -1422,11 +1774,11 @@ function armXTool(){
   xArmed = true;
   if (ltArmed) disarmLineTagTool();
   if (rlArmed) disarmRedlineTool();
+  if (lnArmed) disarmLineTool();
   addXBtn.classList.add('active');
   scrollArea.classList.add('x-armed');
   xSizeInput.style.display = 'inline-block';
   // Preview itself is left hidden until the cursor is actually over a page (see mousemove below).
-  setStatus('Click on the page to place an X — keeps adding until you turn off "Add X" (or press Esc).');
 }
 function disarmXTool(){
   xArmed = false;
@@ -1456,77 +1808,107 @@ window.addEventListener('mousemove', e => {
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && xArmed) disarmXTool();
 });
+window.addEventListener('contextmenu', e => {
+  if (!xArmed) return;
+  e.preventDefault(); // right-click also turns off "Add X", instead of opening the browser menu
+  disarmXTool();
+});
 
-// Same arm/disarm/preview pattern as "Add X" above, for the line-tag tool. Only one
-// stamp tool can be armed at a time — arming either one disarms the other.
-const lineTagCursorPreview = document.getElementById('lineTagCursorPreview');
+// "Measurement" arms a crosshair-cursor tool (same as "Redline Capture"/"Line" — no
+// followed icon), and draws via the same two-point gesture as those tools:
+//   1) Press and drag, then release — placed between the press and release points.
+//   2) Click once (press+release with barely any movement) to drop the first point,
+//      then click again anywhere to finish it at that second point.
+// See startMeasurementPlacement()/finalizeMeasurementPlacement() further down, near
+// the redline capture code they (and the Line tool) are all modeled on. Like "Add X",
+// it stays armed for repeat placements until Esc, right-click, or the button again.
 const lineTagSizeInput = document.getElementById('lineTagSizeInput');
 let ltArmed = false;
 let ltPreviewScreenSize = parseInt(lineTagSizeInput.value, 10) || 20;
 
-function updateLineTagPreviewVisual(){
-  const size = ltPreviewScreenSize;
-  const scale = size / 20; // the markup below is drawn at size=20 as its baseline
-  const vbHalfW = 30 * scale, vbHalfH = 10 * scale;
-  lineTagCursorPreview.setAttribute('viewBox', `${-vbHalfW} ${-vbHalfH} ${vbHalfW * 2} ${vbHalfH * 2}`);
-  lineTagCursorPreview.setAttribute('width', vbHalfW * 2);
-  lineTagCursorPreview.setAttribute('height', vbHalfH * 2);
-  const lines = lineTagCursorPreview.querySelectorAll('line');
-  const stroke = Math.max(1.2, 1.8 * scale);
-  lines.forEach(l => l.setAttribute('stroke-width', stroke));
-  lines[0].setAttribute('x1', -28*scale); lines[0].setAttribute('y1', 0); lines[0].setAttribute('x2', -9*scale); lines[0].setAttribute('y2', 0);
-  lines[1].setAttribute('x1', 9*scale); lines[1].setAttribute('y1', 0); lines[1].setAttribute('x2', 28*scale); lines[1].setAttribute('y2', 0);
-  lines[2].setAttribute('x1', -31*scale); lines[2].setAttribute('y1', 6*scale); lines[2].setAttribute('x2', -25*scale); lines[2].setAttribute('y2', -6*scale);
-  lines[3].setAttribute('x1', 25*scale); lines[3].setAttribute('y1', 6*scale); lines[3].setAttribute('x2', 31*scale); lines[3].setAttribute('y2', -6*scale);
-  const rect = lineTagCursorPreview.querySelector('rect');
-  rect.setAttribute('x', -9*scale); rect.setAttribute('y', -6*scale);
-  rect.setAttribute('width', 18*scale); rect.setAttribute('height', 12*scale);
-  rect.setAttribute('stroke-width', stroke);
-}
-updateLineTagPreviewVisual();
-
 lineTagSizeInput.addEventListener('change', () => {
   const v = parseInt(lineTagSizeInput.value, 10);
-  if (!v) return;
-  ltPreviewScreenSize = v;
-  updateLineTagPreviewVisual();
+  if (v) ltPreviewScreenSize = v;
 });
 
 function armLineTagTool(){
   ltArmed = true;
   if (xArmed) disarmXTool();
   if (rlArmed) disarmRedlineTool();
+  if (lnArmed) disarmLineTool();
   addLineTagBtn.classList.add('active');
-  scrollArea.classList.add('x-armed'); // reuses the same "hide native cursor" rule
+  scrollArea.classList.add('line-armed'); // plain crosshair cursor, like "Redline Capture"/"Line"
   lineTagSizeInput.style.display = 'inline-block';
-  setStatus('Click on the page to place a measurement — keeps adding until you turn off "Add Measurement" (or press Esc). Double-click a placed one to edit its text.');
 }
 function disarmLineTagTool(){
   ltArmed = false;
   addLineTagBtn.classList.remove('active');
-  scrollArea.classList.remove('x-armed');
+  scrollArea.classList.remove('line-armed');
   lineTagSizeInput.style.display = 'none';
   lineTagSizeInput.blur();
-  lineTagCursorPreview.style.display = 'none';
+  cancelMeasurementPlacement();
   setStatus('');
 }
 addLineTagBtn.addEventListener('click', () => {
   if (ltArmed) disarmLineTagTool(); else armLineTagTool();
 });
-window.addEventListener('mousemove', e => {
-  if (!ltArmed) return;
-  const overPage = e.target && e.target.closest && e.target.closest('svg.page-overlay');
-  if (!overPage){
-    lineTagCursorPreview.style.display = 'none';
-    return;
-  }
-  lineTagCursorPreview.style.display = 'block';
-  const halfW = parseFloat(lineTagCursorPreview.getAttribute('width')) / 2;
-  const halfH = parseFloat(lineTagCursorPreview.getAttribute('height')) / 2;
-  lineTagCursorPreview.style.transform = `translate(${e.clientX - halfW}px, ${e.clientY - halfH}px)`;
-});
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && ltArmed) disarmLineTagTool();
+});
+window.addEventListener('contextmenu', e => {
+  if (!ltArmed) return;
+  e.preventDefault(); // right-click also turns off "Measurement", instead of opening the browser menu
+  disarmLineTagTool();
+});
+
+// "Line" arms a crosshair-cursor tool (same crosshair as "Redline Capture" — no
+// followed icon like X/measurement use), and draws via a two-point gesture that
+// supports both common ways of doing this in vector tools:
+//   1) Press and drag, then release — the line is finalized at the release point.
+//   2) Click once (press+release with barely any movement) to drop the first point,
+//      then click again anywhere to finish the line at that second point.
+// A live preview line — snapping straight near 0°/45°/90°, same as the finished
+// line's endpoint drag — follows the cursor until the gesture completes. See
+// startLinePlacement()/finalizeLinePlacement() further down, near the redline
+// capture code they're modeled on. Like "Add X", it stays armed for repeat
+// placements until Esc, right-click, or the button again.
+const lineSizeInput = document.getElementById('lineSizeInput');
+let lnArmed = false;
+let lnPreviewScreenThickness = parseInt(lineSizeInput.value, 10) || 4;
+
+lineSizeInput.addEventListener('change', () => {
+  const v = parseInt(lineSizeInput.value, 10);
+  if (v) lnPreviewScreenThickness = v;
+});
+
+function armLineTool(){
+  lnArmed = true;
+  if (xArmed) disarmXTool();
+  if (ltArmed) disarmLineTagTool();
+  if (rlArmed) disarmRedlineTool();
+  addLineBtn.classList.add('active');
+  scrollArea.classList.add('line-armed'); // plain crosshair cursor, like "Add Redline"
+  lineSizeInput.style.display = 'inline-block';
+}
+function disarmLineTool(){
+  lnArmed = false;
+  addLineBtn.classList.remove('active');
+  scrollArea.classList.remove('line-armed');
+  lineSizeInput.style.display = 'none';
+  lineSizeInput.blur();
+  cancelLinePlacement();
+  setStatus('');
+}
+addLineBtn.addEventListener('click', () => {
+  if (lnArmed) disarmLineTool(); else armLineTool();
+});
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && lnArmed) disarmLineTool();
+});
+window.addEventListener('contextmenu', e => {
+  if (!lnArmed) return;
+  e.preventDefault(); // right-click also turns off "Line", instead of opening the browser menu
+  disarmLineTool();
 });
 
 let selectedCloneId = null;
@@ -1599,13 +1981,16 @@ window.addEventListener('keydown', e => {
 // selected. Returns false (leaving clipboard untouched) if nothing copyable is selected.
 function copyCloneToClipboard(c){
   if (c.image){
-    clipboard = {kind: 'image', dataUrl: c.image.getAttribute('href'), w: c.s.w, h: c.s.h, rot: c.s.rot, nw: c.nativeW, nh: c.nativeH, svgEl: c.svgEl};
+    clipboard = {kind: 'image', dataUrl: c.image.getAttribute('href'), w: c.s.w, h: c.s.h, rot: c.s.rot, nw: c.nativeW, nh: c.nativeH, svgEl: c.svgEl, trueColorDataUrl: c.trueColorDataUrl || null};
     return true;
   } else if (c.type === 'x'){
     clipboard = {kind: 'x', size: Math.max(c.s.w, c.s.h), rot: c.s.rot, svgEl: c.svgEl};
     return true;
   } else if (c.type === 'linetag'){
     clipboard = {kind: 'linetag', size: c.s.size, len: c.s.len, text: c.s.text, rot: c.s.rot, svgEl: c.svgEl};
+    return true;
+  } else if (c.type === 'line'){
+    clipboard = {kind: 'line', thickness: c.s.thickness, len: c.s.len, rot: c.s.rot, svgEl: c.svgEl};
     return true;
   }
   return false;
@@ -1640,10 +2025,16 @@ function pasteClipboard(){
     clones[newId].s.rot = clipboard.rot || 0;
     layoutLineTag(newId);
     applyTransform(newId);
+  } else if (clipboard.kind === 'line'){
+    newId = createStraightLine(svgEl, cx, cy, clipboard.thickness);
+    clones[newId].s.len = clipboard.len;
+    clones[newId].s.rot = clipboard.rot || 0;
+    layoutStraightLine(newId);
+    applyTransform(newId);
   } else {
-    const {dataUrl, w, h, rot, nw, nh} = clipboard;
+    const {dataUrl, w, h, rot, nw, nh, trueColorDataUrl} = clipboard;
     const sx = Math.round(cx - w / 2), sy = Math.round(cy - h / 2);
-    newId = createCloneFromResult({sx, sy, cw: w, ch: h, nw, nh, dataUrl}, rot || 0, svgEl);
+    newId = createCloneFromResult({sx, sy, cw: w, ch: h, nw, nh, dataUrl, trueDataUrl: trueColorDataUrl}, rot || 0, svgEl);
   }
   selectClone(newId);
 }
@@ -1755,13 +2146,37 @@ function handleCloneDragMove(e){
     // length, and angle are all simply derived from those two points — so dragging
     // an end both restretches AND rotates the tag, with no separate rotate handle.
     const anchor = active.anchor;
-    const p1 = active.side === 'left' ? p : anchor;
-    const p2 = active.side === 'left' ? anchor : p;
-    s.x = (p1.x + p2.x) / 2;
-    s.y = (p1.y + p2.y) / 2;
-    s.len = Math.max(20, Math.hypot(p2.x - p1.x, p2.y - p1.y));
-    s.rot = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
-    layoutLineTag(active.id);
+    let p1 = active.side === 'left' ? p : anchor;
+    let p2 = active.side === 'left' ? anchor : p;
+    let rot = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+    let len = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    let midX = (p1.x + p2.x) / 2, midY = (p1.y + p2.y) / 2;
+
+    if (c.type === 'line'){
+      // Adobe-style straight snap: within a few degrees of horizontal, vertical, or
+      // 45°, lock the angle exactly. The anchor end stays pinned; the dragged end is
+      // re-projected onto that snapped axis so it still tracks the cursor smoothly.
+      const SNAP_DEG = 5;
+      const nearest45 = Math.round(rot / 45) * 45;
+      if (Math.abs(rot - nearest45) <= SNAP_DEG){
+        const rad = nearest45 * Math.PI / 180;
+        const dirX = Math.cos(rad), dirY = Math.sin(rad);
+        const dx = p.x - anchor.x, dy = p.y - anchor.y;
+        const proj = dx * dirX + dy * dirY; // signed distance from the anchor to the cursor, along the snapped axis
+        const far = {x: anchor.x + dirX * proj, y: anchor.y + dirY * proj};
+        const sp1 = active.side === 'left' ? far : anchor;
+        const sp2 = active.side === 'left' ? anchor : far;
+        rot = Math.atan2(sp2.y - sp1.y, sp2.x - sp1.x) * 180 / Math.PI;
+        len = Math.hypot(sp2.x - sp1.x, sp2.y - sp1.y);
+        midX = (sp1.x + sp2.x) / 2; midY = (sp1.y + sp2.y) / 2;
+      }
+    }
+
+    s.x = midX; s.y = midY;
+    s.len = Math.max(20, len);
+    s.rot = rot;
+    if (c.type === 'line') layoutStraightLine(active.id);
+    else layoutLineTag(active.id);
     applyTransform(active.id);
   }
 }
@@ -1789,6 +2204,7 @@ clearClonesBtn.addEventListener('click', () => {
   if (xArmed) disarmXTool();
   if (ltArmed) disarmLineTagTool();
   if (rlArmed) disarmRedlineTool();
+  if (lnArmed) disarmLineTool();
   resetDocument();
   currentFile = null;
   isPdf = false;
@@ -1805,6 +2221,7 @@ clearClonesBtn.addEventListener('click', () => {
   addRedlineBtn.disabled = true;
   addXBtn.disabled = true;
   addLineTagBtn.disabled = true;
+  addLineBtn.disabled = true;
   exportBtn.disabled = true;
   setStatus('');
 });
@@ -1821,6 +2238,7 @@ const brushSize = document.getElementById('brushSize');
 const brushCursor = document.getElementById('brushCursor');
 const flipHBtn = document.getElementById('flipHBtn');
 const flipVBtn = document.getElementById('flipVBtn');
+const saturateColorBtn = document.getElementById('saturateColorBtn');
 const undoBtn = document.getElementById('undoBtn');
 const resetEditBtn = document.getElementById('resetEditBtn');
 const cancelEditBtn = document.getElementById('cancelEditBtn');
@@ -1842,6 +2260,8 @@ function openEditor(id){
       cloneId: id, w, h,
       current: data,
       original: new Uint8ClampedArray(data.data),
+      trueColor: null,
+      pendingFlips: [], // 'h'/'v' ops applied before the true-color image finished loading
       history: [],
       tool: 'erase',
       drawing: false
@@ -1854,6 +2274,27 @@ function openEditor(id){
     // Wait a frame so the now-visible modal has real layout dimensions, then size
     // the canvas to fit entirely within the viewer — no scrolling needed to see it all.
     requestAnimationFrame(fitEditCanvasToWrap);
+
+    // Load the true-color reference (captured alongside the redlined version)
+    // in the background, if this clone has one, so "Saturate Color" has
+    // real hues to work from instead of the already-redlined pixels.
+    if (c.trueColorDataUrl){
+      const trueIm = new Image();
+      trueIm.onload = () => {
+        const ttmp = document.createElement('canvas');
+        ttmp.width = w; ttmp.height = h;
+        const tt = ttmp.getContext('2d');
+        tt.drawImage(trueIm, 0, 0, w, h);
+        if (editSession && editSession.cloneId === id){
+          const tcData = tt.getImageData(0, 0, w, h).data;
+          // Catch up on any flips that happened while this was loading.
+          editSession.pendingFlips.forEach(op => flipData(tcData, w, h, op === 'h'));
+          editSession.pendingFlips = [];
+          editSession.trueColor = tcData;
+        }
+      };
+      trueIm.src = c.trueColorDataUrl;
+    }
   };
   im.src = c.image.getAttribute('href');
 }
@@ -1975,9 +2416,11 @@ function flipData(d, w, h, horizontal){
   }
 }
 function flipEdit(horizontal){
-  const {current, original, w, h} = editSession;
+  const {current, original, trueColor, w, h} = editSession;
   flipData(current.data, w, h, horizontal);
   flipData(original, w, h, horizontal);
+  if (trueColor) flipData(trueColor, w, h, horizontal);
+  else editSession.pendingFlips.push(horizontal ? 'h' : 'v');
 }
 
 flipHBtn.addEventListener('click', () => {
@@ -1990,6 +2433,42 @@ flipVBtn.addEventListener('click', () => {
   if (!editSession) return;
   pushHistory();
   flipEdit(false);
+  redrawEditCanvas();
+});
+
+// Converts every visible pixel to a redline color, but splits the target based on
+// what the pixel originally was: black/gray line art (no real hue) becomes
+// MATCH_COLOR_BLACK, while anything with real color (blue callouts, orange/tan
+// equipment icons, etc.) becomes MATCH_COLOR_OTHER. Fully transparent pixels are
+// left untouched.
+//
+// By the time a capture reaches the editor, its RGB has already been forced to
+// a single redline color (only alpha varies) — the original ink color was
+// discarded at capture time. So this reads hue from the true-color reference
+// image captured alongside it (editSession.trueColor) rather than from the
+// already-redlined `current` pixels, which would all look identically "colorful"
+// and defeat the black/gray-vs-color split. Alpha (and therefore any manual
+// erase/restore/fill edits made in this editor session) still comes from `current`.
+const SATURATE_THRESHOLD = 22; // pixels with more color spread than this count as "colorful"
+function saturateColor(){
+  const {current, trueColor, w, h} = editSession;
+  const d = current.data;
+  const src = trueColor || d; // fall back to current pixels if no true-color reference exists
+  for (let i = 0; i < d.length; i += 4){
+    if (d[i+3] === 0) continue; // skip transparent pixels
+    const r = src[i], g = src[i+1], b = src[i+2];
+    const maxc = Math.max(r, g, b), minc = Math.min(r, g, b);
+    if (maxc - minc > SATURATE_THRESHOLD){
+      d[i] = MATCH_COLOR_OTHER[0]; d[i+1] = MATCH_COLOR_OTHER[1]; d[i+2] = MATCH_COLOR_OTHER[2];
+    } else {
+      d[i] = MATCH_COLOR_BLACK[0]; d[i+1] = MATCH_COLOR_BLACK[1]; d[i+2] = MATCH_COLOR_BLACK[2];
+    }
+  }
+}
+saturateColorBtn.addEventListener('click', () => {
+  if (!editSession) return;
+  pushHistory();
+  saturateColor();
   redrawEditCanvas();
 });
 
@@ -2180,8 +2659,14 @@ function getCloneLocalBBox(c){
     let b;
     try { b = child.getBBox(); } catch (e) { continue; }
     if (b.width === 0 && b.height === 0 && b.x === 0 && b.y === 0) continue;
-    minX = Math.min(minX, b.x); minY = Math.min(minY, b.y);
-    maxX = Math.max(maxX, b.x + b.width); maxY = Math.max(maxY, b.y + b.height);
+    // getBBox() ignores stroke width entirely, which collapses a perfectly
+    // horizontal or vertical <line> (e.g. the "Add Line" tool, which snaps to
+    // exactly horizontal/vertical/45°) to zero height or width. Pad by half the
+    // stroke so a straight line still yields a real, non-empty crop rectangle.
+    const strokeW = parseFloat(child.getAttribute && child.getAttribute('stroke-width')) || 0;
+    const pad = strokeW / 2;
+    minX = Math.min(minX, b.x - pad); minY = Math.min(minY, b.y - pad);
+    maxX = Math.max(maxX, b.x + b.width + pad); maxY = Math.max(maxY, b.y + b.height + pad);
   }
   if (!isFinite(minX)) return null;
   return {minX, minY, maxX, maxY};
@@ -2378,6 +2863,33 @@ async function exportFullPdf(){
   a.download = `${baseName}-redlined.pdf`;
   a.click();
 }
+
+// ---------- cursor-following tooltips ----------
+// Any element with a data-tip attribute gets a small floating label that tracks
+// the cursor while hovered (works for disabled buttons too, since disabled
+// elements still receive pointer events for hover purposes here).
+const cursorTooltip = document.getElementById('cursorTooltip');
+const TOOLTIP_OFFSET_X = 14, TOOLTIP_OFFSET_Y = 18;
+function positionTooltip(clientX, clientY){
+  const pad = 8;
+  const rect = cursorTooltip.getBoundingClientRect();
+  let left = clientX + TOOLTIP_OFFSET_X;
+  let top = clientY + TOOLTIP_OFFSET_Y;
+  if (left + rect.width + pad > window.innerWidth) left = clientX - rect.width - TOOLTIP_OFFSET_X;
+  if (top + rect.height + pad > window.innerHeight) top = clientY - rect.height - TOOLTIP_OFFSET_Y;
+  cursorTooltip.style.left = Math.max(pad, left) + 'px';
+  cursorTooltip.style.top = Math.max(pad, top) + 'px';
+}
+document.querySelectorAll('[data-tip]').forEach(el => {
+  el.addEventListener('mouseenter', e => {
+    cursorTooltip.innerHTML = el.getAttribute('data-tip');
+    cursorTooltip.classList.add('visible');
+    positionTooltip(e.clientX, e.clientY);
+  });
+  el.addEventListener('mousemove', e => positionTooltip(e.clientX, e.clientY));
+  el.addEventListener('mouseleave', () => cursorTooltip.classList.remove('visible'));
+  el.addEventListener('mousedown', () => cursorTooltip.classList.remove('visible'));
+});
 </script>
 </body>
 </html>
