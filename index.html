@@ -145,7 +145,7 @@
     <button id="zoomOut">−</button>
     <span id="zoomLabel">100%</span>
     <button id="zoomIn">+</button>
-    <button id="zoomReset">Reset</button>
+    <button id="zoomReset">Reset Zoom</button>
   </span>
   <button id="clearClonesBtn" disabled>Remove PDF</button>
   <button id="addRedlineBtn" disabled data-tip="Hold and drag on the page to capture an image and make it red"><svg class="btn-icon" width="15" height="15" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
@@ -156,7 +156,7 @@
       <rect x="12.5" y="12.5" width="3" height="3" fill="#ff9640"/>
     </svg>Redline Capture</button>
   <span class="tool-with-size">
-    <button id="addLineTagBtn" disabled data-tip="Click on the page to place a measurement"><svg class="btn-icon" width="24" height="10" viewBox="-30 -10 60 20" xmlns="http://www.w3.org/2000/svg">
+    <button id="addLineTagBtn" disabled data-tip="Click on the page to place a measurement<br>— keeps adding until you turn off &quot;Measurement&quot; (press Esc or right-click)."><svg class="btn-icon" width="24" height="10" viewBox="-30 -10 60 20" xmlns="http://www.w3.org/2000/svg">
         <line x1="-28" y1="0" x2="-9" y2="0" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
         <line x1="9" y1="0" x2="28" y2="0" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
         <line x1="-31" y1="6" x2="-25" y2="-6" stroke="#ff5c3d" stroke-width="2" stroke-linecap="round"/>
@@ -172,7 +172,7 @@
     </select>
   </span>
   <span class="tool-with-size">
-    <button id="addLineBtn" disabled data-tip="Click and drag, then release to draw a line<br>— or click once, then click again to finish it."><svg class="btn-icon" width="24" height="10" viewBox="-30 -6 60 12" xmlns="http://www.w3.org/2000/svg">
+    <button id="addLineBtn" disabled data-tip="Click and drag, then release to draw a line<br>— or click once, then click again to finish it.<br>Keeps adding until you turn off &quot;Line&quot; (press Esc or right-click)."><svg class="btn-icon" width="24" height="10" viewBox="-30 -6 60 12" xmlns="http://www.w3.org/2000/svg">
         <line x1="-26" y1="0" x2="26" y2="0" stroke="#ff5c3d" stroke-width="3" stroke-linecap="round"/>
       </svg>Line</button>
     <select id="lineSizeInput" title="Line thickness" style="display:none; font-size:13px; padding:5px 6px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--ink);">
