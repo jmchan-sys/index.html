@@ -2786,11 +2786,46 @@ async function exportFlatImage(){
   });
 }
 
+// In "Fit One Full Page" mode every page but the one on screen has its wrapper set
+// to display:none (see the .page-wrap / .page-wrap.visible CSS rule), which means
+// those pages' SVGs have no layout box. getBBox() — used below via
+// getClonePagePixelBBox() to find each redline's crop rectangle — silently fails
+// (or throws, caught by the surrounding try/catch) on elements with no layout box,
+// so redlines on any non-visible page were being skipped entirely on export even
+// though they were still there in the document. Fix: before exporting, force every
+// hidden page's wrapper to actually lay out (so getBBox() works) while keeping it
+// invisible and out of normal document flow, so nothing visibly changes on screen;
+// restore the original display state again once export finishes either way.
+function layOutHiddenPagesForExport(){
+  const restore = [];
+  for (const k in pagesData){
+    const wrapper = pagesData[k].wrapper;
+    if (wrapper.classList.contains('visible')) continue;
+    restore.push(wrapper);
+    wrapper.style.display = 'block';
+    wrapper.style.visibility = 'hidden';
+    wrapper.style.position = 'absolute';
+    wrapper.style.top = '0';
+    wrapper.style.left = '-99999px';
+  }
+  return () => {
+    restore.forEach(wrapper => {
+      wrapper.style.display = '';
+      wrapper.style.visibility = '';
+      wrapper.style.position = '';
+      wrapper.style.top = '';
+      wrapper.style.left = '';
+    });
+  };
+}
+
 async function exportFullPdf(){
   const originalBytes = await currentFile.arrayBuffer();
   const pdfDocOut = await PDFLib.PDFDocument.load(originalBytes);
   const pdfPages = pdfDocOut.getPages();
+  const restoreHiddenPages = layOutHiddenPagesForExport();
 
+  try {
   for (let n = 1; n <= numPages; n++){
     const p = pagesData[n];
     const cloneEls = p.rendered ? Array.from(p.svg.querySelectorAll('.clone')) : [];
@@ -2853,6 +2888,9 @@ async function exportFullPdf(){
       }
       addImageStampAnnotation(pdfDocOut, page, pngImage, drawOpts.x, drawOpts.y, drawOpts.width, drawOpts.height, drawOpts.rotate);
     }
+  }
+  } finally {
+    restoreHiddenPages();
   }
 
   const outBytes = await pdfDocOut.save();
